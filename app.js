@@ -39,9 +39,9 @@ if(/(?:^|\/)assets\/minecraft\/textures\/(?:item|items)\//i.test(p)){const model
 }
 if($("include-css").checked)target.file("css/ported-interface.css",css(name,author));
 target.folder("models");target.folder("skyBoxes");
-target.file("README.txt",name+"\nAutor: "+(author||"Unknown")+"\n\nGenerado por Bloxd Packs Port.\nModelos GLB por extrusión de píxeles (estilo Diamond Sword de Bloxd).\n");
+target.file("README.txt",name+"\nAutor: "+(author||"Unknown")+"\n\nGenerado por Bloxd Packs Port.\nModelos: extrusión por píxel, sin node.matrix ni COLOR_0 (compatible con requisitos actuales de Bloxd / bloxdpackfix).\n");
 output=await target.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:6}});$("result-title").textContent=name;$("mapped-count").textContent=mapped.length;$("unmapped-count").textContent=unmapped.length;$("other-count").textContent=skipped;
-$("report-note").textContent="Modelos GLB: extrusión por píxel (como Diamond Sword). Generados: "+counts.models+". Cubemap: "+counts.skyBoxes+".";list("mapped-list",mapped,"No se mapearon texturas.");list("unmapped-list",unmapped,"No hay imágenes sin mapear.");results.hidden=false;download.disabled=false;setStatus("Conversión terminada. Descarga y prueba el ZIP en Bloxd.","success");
+$("report-note").textContent="Modelos GLB: extrusión por píxel, sin matrix ni COLOR_0 (compatible pack-fix). Generados: "+counts.models+". Cubemap: "+counts.skyBoxes+".";list("mapped-list",mapped,"No se mapearon texturas.");list("unmapped-list",unmapped,"No hay imágenes sin mapear.");results.hidden=false;download.disabled=false;setStatus("Conversión terminada. Descarga y prueba el ZIP en Bloxd.","success");
 }catch(err){console.error(err);setStatus("Falló la conversión: "+(err?.message||"error desconocido"),"error");}finally{convert.disabled=false;}
 });
 function align4(n){return (n+3)&~3;}
@@ -94,8 +94,6 @@ async function makeItemGlb(blob,label){
  }
  const cx=(minX+maxX)/2, cy=(minY+maxY)/2;
  for(let i=0;i<positions.length;i+=3){positions[i]-=cx;positions[i+1]-=cy;positions[i+2]-=thickness/2;}
- const scale=13.5;
- for(let i=0;i<positions.length;i++)positions[i]*=scale;
  const pos=new Float32Array(positions),nor=new Float32Array(normals),uv=new Float32Array(uvs);
  const use32=indices.length>65535;
  const idx=use32?new Uint32Array(indices):new Uint16Array(indices);
@@ -119,12 +117,13 @@ async function makeItemGlb(blob,label){
  for(let i=0;i<pos.length;i+=3){
   for(let k=0;k<3;k++){bmin[k]=Math.min(bmin[k],pos[i+k]);bmax[k]=Math.max(bmax[k],pos[i+k]);}
  }
+ const nodeScale=[13.5,13.5,34.4];
  const gltf={
   asset:{version:"2.0",generator:"Bloxd Packs Port"},
   scene:0,scenes:[{nodes:[0]}],
-  nodes:[{mesh:0,name:label}],
+  nodes:[{name:label,mesh:0,scale:nodeScale}],
   meshes:[{name:label,primitives:[{attributes:{POSITION:0,NORMAL:1,TEXCOORD_0:2},indices:3,material:0}]}],
-  materials:[{name:label+" texture",alphaMode:"MASK",alphaCutoff:0.05,doubleSided:true,pbrMetallicRoughness:{baseColorTexture:{index:0},metallicFactor:0,roughnessFactor:0.85}}],
+  materials:[{name:label+" texture",alphaMode:"MASK",alphaCutoff:0.05,doubleSided:true,pbrMetallicRoughness:{baseColorTexture:{index:0},metallicFactor:0}}],
   textures:[{sampler:0,source:0}],
   samplers:[{magFilter:9728,minFilter:9728,wrapS:33071,wrapT:33071}],
   images:[{bufferView:imi,mimeType:"image/png"}],
