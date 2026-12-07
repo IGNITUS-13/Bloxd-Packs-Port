@@ -76,7 +76,7 @@ try{
 const source=await JSZip.loadAsync(selected,{checkCRC32:true}),files=Object.values(source.files).filter(f=>!f.dir&&!f.name.startsWith("__MACOSX/")),target=new JSZip(),name=clean($("pack-name").value),mapped=[],unmapped=[],used=new Set();let skipped=0,counts={models:0,css:0,skyBoxes:0};
 const images=files.filter(f=>/\.(png|jpe?g|webp)$/i.test(f.name));if(!images.length)throw Error("No PNG/JPG/WebP images found.");
 const itemModels=new Map([
- ["apple","Apple"],["bread","Bread"],["coal","Coal"],["diamond","Diamond"],["diamond_sword","Diamond Sword"],["diamond_axe","Diamond Axe"],["diamond_pickaxe","Diamond Pickaxe"],["diamond_hoe","Diamond Hoe"],["diamond_shovel","Diamond Spade"],["diamond_spade","Diamond Spade"],["iron_sword","Iron Sword"],["iron_axe","Iron Axe"],["iron_pickaxe","Iron Pickaxe"],["iron_hoe","Iron Hoe"],["iron_shovel","Iron Spade"],["iron_spade","Iron Spade"],["golden_sword","Gold Sword"],["gold_sword","Gold Sword"],["golden_axe","Gold Axe"],["gold_axe","Gold Axe"],["golden_pickaxe","Gold Pickaxe"],["gold_pickaxe","Gold Pickaxe"],["golden_hoe","Gold Hoe"],["gold_hoe","Gold Hoe"],["wooden_sword","Wood Sword"],["wood_sword","Wood Sword"],["wooden_axe","Wood Axe"],["wood_axe","Wood Axe"],["wooden_pickaxe","Wood Pickaxe"],["wood_pickaxe","Wood Pickaxe"],["wooden_hoe","Wood Hoe"],["wood_hoe","Wood Hoe"],["stone_sword","Stone Sword"],["stone_axe","Stone Axe"],["stone_pickaxe","Stone Pickaxe"],["stone_hoe","Stone Hoe"],["stone_shovel","Stone Spade"],["stone_spade","Stone Spade"],["stick","Stick"],["arrow","Arrow"],["bow","Wood Bow"],["bucket","Bucket"],["water_bucket","Water Bucket"],["lava_bucket","Lava Bucket"],["carrot","Carrot"],["baked_potato","Baked Potato"],["potato","Raw Potato"],["bone","Bone"],["bone_meal","Bone Meal"],["wheat","Wheat"],["melon_slice","Melon Slice"],["watermelon_slice","Watermelon Slice"],["pumpkin_pie","Pumpkin Pie"],["beetroot","Beetroot"],["mushroom_stew","Mushroom Soup"],["snowball","Snowball"],["book","Book"],["compass","Compass"],["rotten_flesh","Rotten Flesh"],["raw_iron","Raw Iron"],["raw_gold","Raw Gold"],["iron_ingot","Iron Bar"],["gold_ingot","Gold Bar"],["potion","Potion"],["shears","Shears"],["name_tag","Name Tag"],["leather","Leather"],["saddle","Saddle"],["cooked_beef","Steak"],["beef","Raw Beef"],["cooked_porkchop","Cooked Porkchop"],["porkchop","Raw Porkchop"],["cooked_mutton","Cooked Mutton"],["mutton","Raw Mutton"],
+ ["apple","Apple"],["bread","Bread"],["coal","Coal"],["diamond","Diamond"],["diamond_sword","Diamond Sword"],["diamond_axe","Diamond Axe"],["diamond_pickaxe","Diamond Pickaxe"],["diamond_hoe","Diamond Hoe"],["diamond_shovel","Diamond Spade"],["diamond_spade","Diamond Spade"],["iron_sword","Iron Sword"],["iron_axe","Iron Axe"],["iron_pickaxe","Iron Pickaxe"],["iron_hoe","Iron Hoe"],["iron_shovel","Iron Spade"],["iron_spade","Iron Spade"],["golden_sword","Gold Sword"],["gold_sword","Gold Sword"],["golden_axe","Gold Axe"],["gold_axe","Gold Axe"],["golden_pickaxe","Gold Pickaxe"],["gold_pickaxe","Gold Pickaxe"],["golden_hoe","Gold Hoe"],["gold_hoe","Gold Hoe"],["wooden_sword","Wood Sword"],["wood_sword","Wood Sword"],["wooden_axe","Wood Axe"],["wood_axe","Wood Axe"],["wooden_pickaxe","Wood Pickaxe"],["wood_pickaxe","Wood Pickaxe"],["wooden_hoe","Wood Hoe"],["wood_hoe","Wood Hoe"],["stone_sword","Stone Sword"],["stone_axe","Stone Axe"],["stone_pickaxe","Stone Pickaxe"],["stone_hoe","Stone Hoe"],["stone_shovel","Stone Spade"],["stone_spade","Stone Spade"],["stick","Stick"],["arrow","Arrow"],["bow","Wood Bow"],["wood_bow","Wood Bow"],["stone_bow","Stone Bow"],["iron_bow","Iron Bow"],["gold_bow","Gold Bow"],["diamond_bow","Diamond Bow"],["wood_bow_charging_2","Wood Bowmetacharging2"],["wood_bow_charging_3","Wood Bowmetacharging3"],["wood_bow_charging_4","Wood Bowmetacharging4"],["stone_bow_charging_2","Stone Bowmetacharging2"],["stone_bow_charging_3","Stone Bowmetacharging3"],["stone_bow_charging_4","Stone Bowmetacharging4"],["iron_bow_charging_2","Iron Bowmetacharging2"],["iron_bow_charging_3","Iron Bowmetacharging3"],["iron_bow_charging_4","Iron Bowmetacharging4"],["gold_bow_charging_2","Gold Bowmetacharging2"],["gold_bow_charging_3","Gold Bowmetacharging3"],["gold_bow_charging_4","Gold Bowmetacharging4"],["diamond_bow_charging_2","Diamond Bowmetacharging2"],["diamond_bow_charging_3","Diamond Bowmetacharging3"],["diamond_bow_charging_4","Diamond Bowmetacharging4"],["bucket","Bucket"],["water_bucket","Water Bucket"],["lava_bucket","Lava Bucket"],["carrot","Carrot"],["baked_potato","Baked Potato"],["potato","Raw Potato"],["bone","Bone"],["bone_meal","Bone Meal"],["wheat","Wheat"],["melon_slice","Melon Slice"],["watermelon_slice","Watermelon Slice"],["pumpkin_pie","Pumpkin Pie"],["beetroot","Beetroot"],["mushroom_stew","Mushroom Soup"],["snowball","Snowball"],["book","Book"],["compass","Compass"],["rotten_flesh","Rotten Flesh"],["raw_iron","Raw Iron"],["raw_gold","Raw Gold"],["iron_ingot","Iron Bar"],["gold_ingot","Gold Bar"],["potion","Potion"],["shears","Shears"],["name_tag","Name Tag"],["leather","Leather"],["saddle","Saddle"],["cooked_beef","Steak"],["beef","Raw Beef"],["cooked_porkchop","Cooked Porkchop"],["porkchop","Raw Porkchop"],["cooked_mutton","Cooked Mutton"],["mutton","Raw Mutton"],
  ["diamond_helmet","Diamond Helmet"],["diamond_chestplate","Diamond Chestplate"],["diamond_leggings","Diamond Leggings"],["diamond_boots","Diamond Boots"],["diamond_gauntlets","Diamond Gauntlets"],
  ["iron_helmet","Iron Helmet"],["iron_chestplate","Iron Chestplate"],["iron_leggings","Iron Leggings"],["iron_boots","Iron Boots"],["iron_gauntlets","Iron Gauntlets"],
  ["golden_helmet","Gold Helmet"],["golden_chestplate","Gold Chestplate"],["golden_leggings","Gold Leggings"],["golden_boots","Gold Boots"],["golden_gauntlets","Gold Gauntlets"],
@@ -132,6 +132,65 @@ for(const f of images){
     used.add(dest);target.file("textures/"+dest,blob);mapped.push(p+" → textures/"+dest);
   }catch(err){unmapped.push(p+" (armor atlas failed: "+(err?.message||"error")+")");}
 }
+async function classifyBowMaterial(blob){
+  const bmp=await createImageBitmap(blob);
+  const c=document.createElement("canvas");c.width=bmp.width;c.height=bmp.height;
+  const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(bmp,0,0);bmp.close();
+  const {data}=ctx.getImageData(0,0,c.width,c.height);
+  let r=0,g=0,b=0,n=0,dark=0,purple=0;
+  for(let i=0;i<data.length;i+=4){
+    if(data[i+3]<40)continue;
+    const R=data[i],G=data[i+1],B=data[i+2];
+    r+=R;g+=G;b+=B;n++;
+    const mx=Math.max(R,G,B);
+    if(mx<70)dark++;
+    if(B>R+15&&B>G+10&&B>80)purple++;
+  }
+  if(!n)return "wood";
+  r/=n;g/=n;b/=n;
+  if(g>120&&b>120&&r<g-20)return "diamond";
+  if(r>150&&g>110&&b<90)return "gold";
+  if(Math.abs(r-g)<25&&Math.abs(g-b)<25&&r>90&&r<180)return "iron";
+  if(Math.abs(r-g)<30&&Math.abs(g-b)<30&&r<=90)return "stone";
+  if(dark/n>0.35||purple/n>0.12||(b>r&&b>g&&(r+g+b)/3<110))return "diamond";
+  if(r>g&&g>=b)return "wood";
+  return "wood";
+}
+const bowFiles={};
+for(const f of images){
+  const p=f.name.replace(/\\/g,"/");
+  const leaf=p.split("/").pop().toLowerCase();
+  if(!/(?:^|\/)assets\/minecraft\/textures\/(?:item|items)\//i.test(p))continue;
+  if(/^(bow|bow_standby)\.(png|jpe?g|webp)$/i.test(leaf))bowFiles.standby=f;
+  else if(/^bow_pulling_0\.(png|jpe?g|webp)$/i.test(leaf))bowFiles.p0=f;
+  else if(/^bow_pulling_1\.(png|jpe?g|webp)$/i.test(leaf))bowFiles.p1=f;
+  else if(/^bow_pulling_2\.(png|jpe?g|webp)$/i.test(leaf))bowFiles.p2=f;
+}
+if(bowFiles.standby){
+  try{
+    let baseBlob=await bowFiles.standby.async("blob");
+    if(!/\.png$/i.test(bowFiles.standby.name))baseBlob=await toPng(baseBlob);
+    const mat=await classifyBowMaterial(baseBlob);
+    const matTitle=mat.charAt(0).toUpperCase()+mat.slice(1);
+    const frames=[
+      {file:bowFiles.standby,tex:mat+"_bow.png",model:matTitle+" Bow"},
+      {file:bowFiles.p0,tex:mat+"_bow_charging_2.png",model:matTitle+" Bowmetacharging2"},
+      {file:bowFiles.p1,tex:mat+"_bow_charging_3.png",model:matTitle+" Bowmetacharging3"},
+      {file:bowFiles.p2,tex:mat+"_bow_charging_4.png",model:matTitle+" Bowmetacharging4"}
+    ];
+    for(const fr of frames){
+      if(!fr.file)continue;
+      let blob=await fr.file.async("blob");
+      if(!/\.png$/i.test(fr.file.name))blob=await toPng(blob);
+      if(used.has(fr.tex)){unmapped.push(fr.file.name+" (duplicate "+fr.tex+")");continue;}
+      used.add(fr.tex);
+      target.file("textures/"+fr.tex,blob);
+      mapped.push(fr.file.name.replace(/\\/g,"/")+" → textures/"+fr.tex+" (bow→"+mat+")");
+      try{target.file("models/"+fr.model+".glb",await makeItemGlb(blob,fr.model));counts.models++;}
+      catch(err){unmapped.push(fr.file.name+" (bow GLB failed: "+err.message+")");}
+    }
+  }catch(err){unmapped.push("Bow port failed: "+(err?.message||"error"));}
+}
 for(const f of images){
   const p=f.name.replace(/\\/g,"/");
   const m=p.match(/(?:^|\/)assets\/minecraft\/textures\/(?:block|blocks|item|items)\/(.+)\.(png|jpe?g|webp)$/i);
@@ -139,6 +198,8 @@ for(const f of images){
   if(!m&&!loose){skipped++;continue;}
   const rel=m?m[1]:loose[1];
   if(rel.includes("/")){skipped++;continue;}
+  const st=stem(p);
+  if(/^(bow|bow_standby|bow_pulling_[012])$/.test(st)){continue;}
   const mappedName=mapName(p,null);
   if(!mappedName){unmapped.push(p+" (invalid texture name)");continue;}
   const dest=mappedName+".png";
@@ -156,8 +217,8 @@ if($("include-css").checked)target.file("css/ported-interface.css",css(name));
 target.folder("models");target.folder("skyBoxes");
 output=await target.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:6}});
 $("result-title").textContent=name;$("mapped-count").textContent=mapped.length;$("unmapped-count").textContent=unmapped.length;$("other-count").textContent=skipped;
-$("report-note").textContent="GLBs: "+counts.models+". Skybox faces: "+counts.skyBoxes+(counts.skyBoxes?" → skyBoxes/"+skySlot+"/":"")+". Armor atlases: *_armour_2.png (leather→wood)."
-;list("mapped-list",mapped,"No textures mapped.");list("unmapped-list",unmapped,"No unmapped images.");
+$("report-note").textContent="GLBs: "+counts.models+". Skybox faces: "+counts.skyBoxes+(counts.skyBoxes?" → skyBoxes/"+skySlot+"/":"")+". Armor: *_armour_2. Bows classified by color.";
+list("mapped-list",mapped,"No textures mapped.");list("unmapped-list",unmapped,"No unmapped images.");
 results.hidden=false;download.disabled=false;setStatus("Conversion finished. Download and test the ZIP in Bloxd.","success");
 }catch(err){console.error(err);setStatus("Conversion failed: "+(err?.message||"unknown error"),"error");}finally{convert.disabled=false;}
 });
