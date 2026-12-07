@@ -69,8 +69,8 @@ async function scanSkyOptions(zip){
     if(seen.has(p))continue;
     seen.add(p);
     const label=inSkyDir
-      ? ("OptiFine → 6 faces: "+p.split("/").slice(-3).join("/"))
-      : ("Sky → 6 faces: "+leaf);
+      ? ("OptiFine → 6 equal pieces: "+p.split("/").slice(-3).join("/"))
+      : ("Sky → 6 equal pieces: "+leaf);
     skyOptions.push({id:"eq:"+p,label:label,type:"equirect",file:f,path:p});
   }
   const byDir={};
@@ -145,7 +145,7 @@ async function scanSkyOptions(zip){
   }
   if(hidden)hidden.value=skyOptions.length?"0":"";
   if(skyOptions.length){
-    $("sky-hint").textContent=skyOptions.length+" skybox(es) found — each converts to 6 Bloxd faces (px/nx/py/ny/pz/nz).png";
+    $("sky-hint").textContent=skyOptions.length+" skybox(es) found — each image is split into 6 equal pieces (px/nx/py/ny/pz/nz).png";
   }else{
     $("sky-hint").textContent="No sky textures found in this pack (panorama_*, optifine/sky, eCloud, starField, cubemaps)";
   }
@@ -199,7 +199,7 @@ if(skyIdx!==""&&skyOptions[Number(skyIdx)]){
     }else if(opt.type==="equirect"){
       const faces=await panoramaToCube(await opt.file.async("blob"));
       for(const face of faceOrder){target.file("skyBoxes/"+skySlot+"/"+face+".png",faces[face]);counts.skyBoxes++;}
-      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.png (converted to 6 faces)");
+      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.png (6 equal pieces)");
     }
   }catch(err){unmapped.push("Skybox export failed: "+(err?.message||"error"));}
 }
@@ -371,133 +371,65 @@ async function makeItemGlb(blob,label){
  return new Blob([glb],{type:"model/gltf-binary"});
 }
 async function panoramaToCube(blob){
+  // Divide the sky image into 6 EQUAL pieces → px,nx,py,ny,pz,nz as PNG
   const bmp = await createImageBitmap(blob);
   const w = bmp.width, h = bmp.height;
   if (w < 8 || h < 8) { bmp.close(); throw Error("sky image too small"); }
-  const ratio = w / h;
   function canvasFace(size) {
     const c = document.createElement("canvas");
     c.width = c.height = size;
     return c;
   }
-  async function canvasToPng(c) {
-    return await new Promise((res, rej) =>
-      c.toBlob(b => b ? res(b) : rej(Error("png failed")), "image/png")
-    );
-  }
-  async function cropCell(sx, sy, sw, sh, outSize) {
+  async function cropToPng(sx, sy, sw, sh, outSize) {
     const c = canvasFace(outSize);
     const ctx = c.getContext("2d");
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, outSize, outSize);
-    return await canvasToPng(c);
+    return await new Promise((res, rej) =>
+      c.toBlob(b => b ? res(b) : rej(Error("png failed")), "image/png")
+    );
   }
-  if (ratio > 1.7 && ratio < 2.3) {
-    const src = document.createElement("canvas");
-    src.width = w; src.height = h;
-    const sctx = src.getContext("2d", { willReadFrequently: true });
-    sctx.drawImage(bmp, 0, 0);
-    const readData = sctx.getImageData(0, 0, w, h);
-    const faceSize = Math.min(512, Math.max(128, Math.floor(w / 4)));
-    function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
-    function mod(x, n) { return ((x % n) + n) % n; }
-    function copyBilinear(xFrom, yFrom, write, to) {
-      const { width, height, data } = readData;
-      const xl = clamp(Math.floor(xFrom), 0, width - 1);
-      const xr = clamp(Math.ceil(xFrom), 0, width - 1);
-      const xf = xFrom - xl;
-      const yl = clamp(Math.floor(yFrom), 0, height - 1);
-      const yr = clamp(Math.ceil(yFrom), 0, height - 1);
-      const yf = yFrom - yl;
-      const idx = (x, y) => 4 * (y * width + x);
-      const p00 = idx(xl, yl), p10 = idx(xr, yl), p01 = idx(xl, yr), p11 = idx(xr, yr);
-      for (let c = 0; c < 3; c++) {
-        const p0 = data[p00 + c] * (1 - xf) + data[p10 + c] * xf;
-        const p1 = data[p01 + c] * (1 - xf) + data[p11 + c] * xf;
-        write.data[to + c] = Math.round(p0 * (1 - yf) + p1 * yf);
-      }
-      write.data[to + 3] = 255;
-    }
-    const orientations = {
-      pz: (o, x, y) => { o.x = -1; o.y = -x; o.z = -y; },
-      nz: (o, x, y) => { o.x =  1; o.y =  x; o.z = -y; },
-      px: (o, x, y) => { o.x =  x; o.y = -1; o.z = -y; },
-      nx: (o, x, y) => { o.x = -x; o.y =  1; o.z = -y; },
-      py: (o, x, y) => { o.x = -y; o.y = -x; o.z =  1; },
-      ny: (o, x, y) => { o.x =  y; o.y = -x; o.z = -1; }
-    };
-    const faces = {};
-    const cube = {};
-    for (const [name, orient] of Object.entries(orientations)) {
-      const write = new ImageData(faceSize, faceSize);
-      for (let x = 0; x < faceSize; x++) {
-        for (let y = 0; y < faceSize; y++) {
-          const to = 4 * (y * faceSize + x);
-          orient(cube, 2 * (x + 0.5) / faceSize - 1, 2 * (y + 0.5) / faceSize - 1);
-          const r = Math.sqrt(cube.x * cube.x + cube.y * cube.y + cube.z * cube.z) || 1;
-          const lon = mod(Math.atan2(cube.y, cube.x), 2 * Math.PI);
-          const lat = Math.acos(cube.z / r);
-          copyBilinear(w * lon / (Math.PI * 2) - 0.5, h * lat / Math.PI - 0.5, write, to);
-        }
-      }
-      const c = canvasFace(faceSize);
-      c.getContext("2d").putImageData(write, 0, 0);
-      faces[name] = await canvasToPng(c);
-    }
-    bmp.close();
-    return faces;
+  // Face order matching Minecraft panorama_0..5 → Bloxd names
+  // 0=pz (front), 1=px (right), 2=nz (back), 3=nx (left), 4=py (up), 5=ny (down)
+  const faceNames = ["pz", "px", "nz", "nx", "py", "ny"];
+  let cells;
+  if (w >= h * 5) {
+    const cw = Math.floor(w / 6);
+    cells = [];
+    for (let i = 0; i < 6; i++) cells.push({ sx: i * cw, sy: 0, sw: cw, sh: h });
+  } else if (h >= w * 5) {
+    const ch = Math.floor(h / 6);
+    cells = [];
+    for (let i = 0; i < 6; i++) cells.push({ sx: 0, sy: i * ch, sw: w, sh: ch });
+  } else if (w >= h) {
+    const cw = Math.floor(w / 3);
+    const ch = Math.floor(h / 2);
+    cells = [
+      { sx: 0,      sy: 0,  sw: cw, sh: ch },
+      { sx: cw,     sy: 0,  sw: cw, sh: ch },
+      { sx: cw * 2, sy: 0,  sw: cw, sh: ch },
+      { sx: 0,      sy: ch, sw: cw, sh: ch },
+      { sx: cw,     sy: ch, sw: cw, sh: ch },
+      { sx: cw * 2, sy: ch, sw: cw, sh: ch }
+    ];
+  } else {
+    const cw = Math.floor(w / 2);
+    const ch = Math.floor(h / 3);
+    cells = [
+      { sx: 0,  sy: 0,      sw: cw, sh: ch },
+      { sx: cw, sy: 0,      sw: cw, sh: ch },
+      { sx: 0,  sy: ch,     sw: cw, sh: ch },
+      { sx: cw, sy: ch,     sw: cw, sh: ch },
+      { sx: 0,  sy: ch * 2, sw: cw, sh: ch },
+      { sx: cw, sy: ch * 2, sw: cw, sh: ch }
+    ];
   }
-  if (Math.abs(ratio - 1.5) < 0.2) {
-    const cw = Math.floor(w / 3), ch = Math.floor(h / 2);
-    const size = Math.min(cw, ch, 512);
-    const faces = {
-      ny: await cropCell(0,      0,  cw, ch, size),
-      py: await cropCell(cw,     0,  cw, ch, size),
-      nz: await cropCell(cw * 2, 0,  cw, ch, size),
-      nx: await cropCell(0,      ch, cw, ch, size),
-      pz: await cropCell(cw,     ch, cw, ch, size),
-      px: await cropCell(cw * 2, ch, cw, ch, size)
-    };
-    bmp.close();
-    return faces;
+  const outSize = Math.min(512, Math.max(cells[0].sw, cells[0].sh));
+  const faces = {};
+  for (let i = 0; i < 6; i++) {
+    const cell = cells[i];
+    faces[faceNames[i]] = await cropToPng(cell.sx, cell.sy, cell.sw, cell.sh, outSize);
   }
-  if (Math.abs(ratio - 4 / 3) < 0.15 && w >= 4 * 64) {
-    const s = Math.floor(w / 4);
-    if (h >= 3 * s) {
-      const faces = {
-        py: await cropCell(s, 0, s, s, Math.min(s, 512)),
-        nx: await cropCell(0, s, s, s, Math.min(s, 512)),
-        pz: await cropCell(s, s, s, s, Math.min(s, 512)),
-        px: await cropCell(2 * s, s, s, s, Math.min(s, 512)),
-        nz: await cropCell(3 * s, s, s, s, Math.min(s, 512)),
-        ny: await cropCell(s, 2 * s, s, s, Math.min(s, 512))
-      };
-      bmp.close();
-      return faces;
-    }
-  }
-  const size = Math.min(512, Math.max(w, h));
-  async function stretchFull() {
-    const c = canvasFace(size);
-    c.getContext("2d").drawImage(bmp, 0, 0, w, h, 0, 0, size, size);
-    return await canvasToPng(c);
-  }
-  async function stretchStrip(y0, y1) {
-    const c = canvasFace(size);
-    const sh = Math.max(1, y1 - y0);
-    c.getContext("2d").drawImage(bmp, 0, y0, w, sh, 0, 0, size, size);
-    return await canvasToPng(c);
-  }
-  const topH = Math.max(1, Math.floor(h * 0.35));
-  const botY = Math.floor(h * 0.65);
-  const faces = {
-    px: await stretchFull(),
-    nx: await stretchFull(),
-    pz: await stretchFull(),
-    nz: await stretchFull(),
-    py: await stretchStrip(0, topH),
-    ny: await stretchStrip(botY, h)
-  };
   bmp.close();
   return faces;
 }
