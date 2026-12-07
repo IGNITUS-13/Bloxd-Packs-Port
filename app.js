@@ -15,16 +15,33 @@ async function scanSkyOptions(zip){
   skyOptions=[];
   const files=Object.values(zip.files).filter(f=>!f.dir&&!f.name.startsWith("__MACOSX/"));
   const images=files.filter(f=>/\.(png|jpe?g|webp)$/i.test(f.name));
+  const seen=new Set();
   const pan=new Map();
-  for(const f of images){const m=f.name.replace(/\\/g,"/").match(/(?:^|\/)panorama_([0-5])\.(png|jpe?g|webp)$/i);if(m)pan.set(Number(m[1]),f);}
-  if(pan.size===6)skyOptions.push({id:"panorama",label:"Title panorama (panorama_0…5)",type:"faces",faces:Object.fromEntries([...pan.entries()].map(([i,f])=>[i,f]))});
+  for(const f of images){
+    const m=f.name.replace(/\\/g,"/").match(/(?:^|\/)panorama_([0-5])\.(png|jpe?g|webp)$/i);
+    if(m)pan.set(Number(m[1]),f);
+  }
+  if(pan.size===6){
+    skyOptions.push({id:"panorama",label:"Title panorama (panorama_0…5)",type:"faces",faces:Object.fromEntries([...pan.entries()].map(([i,f])=>[i,f]))});
+    seen.add("panorama");
+  }
   for(const f of images){
     const p=f.name.replace(/\\/g,"/");
-    if(!/(?:^|\/)assets\/minecraft\/(?:optifine\/sky|mcpatcher\/sky)\//i.test(p))continue;
+    const inSkyDir=/(?:^|\/)assets\/minecraft\/(?:optifine|mcpatcher)\/sky\//i.test(p);
     const leaf=p.split("/").pop();
-    if(/sun|moon/i.test(leaf))continue;
-    if(!/(?:sky|cloud|horizon|starfield|aurora|galaxy|nebula|panorama)/i.test(leaf))continue;
-    skyOptions.push({id:"eq:"+p,label:"OptiFine sky — "+p.split("/").slice(-2).join("/"),type:"equirect",file:f,path:p});
+    const base=leaf.replace(/\.(png|jpe?g|webp)$/i,"");
+    if(/^(sun|moon)(_[a-z0-9]+)?$/i.test(base))continue;
+    const nameLooksSky=/(?:^|[^a-z])(sky|cloud|ecloud|starfield|star_?field|horizon|aurora|galaxy|nebula|panorama|overworld|end_sky|clouds)/i.test(base)
+      || /^e?cloud\d*$/i.test(base)
+      || /^starfield\d*$/i.test(base);
+    if(!inSkyDir && !nameLooksSky)continue;
+    if(!inSkyDir && !/(?:^|\/)assets\/minecraft\//i.test(p) && !/(?:^|\/)textures\//i.test(p))continue;
+    if(seen.has(p))continue;
+    seen.add(p);
+    const label=inSkyDir
+      ? ("OptiFine/MCPatcher — "+p.split("/").slice(-3).join("/"))
+      : ("Sky texture — "+leaf);
+    skyOptions.push({id:"eq:"+p,label:label,type:"equirect",file:f,path:p});
   }
   const byDir={};
   for(const f of images){
@@ -37,15 +54,34 @@ async function scanSkyOptions(zip){
   const faceMap={px:["px","posx","right"],nx:["nx","negx","left"],py:["py","posy","top"],ny:["ny","negy","bottom"],pz:["pz","posz","front"],nz:["nz","negz","back"]};
   for(const [dir,files] of Object.entries(byDir)){
     const faces={};let ok=true;
-    for(const [std,als] of Object.entries(faceMap)){const hit=als.find(a=>files[a]);if(!hit){ok=false;break;}faces[std]=files[hit];}
+    for(const [std,als] of Object.entries(faceMap)){
+      const hit=als.find(a=>files[a]);
+      if(!hit){ok=false;break;}
+      faces[std]=files[hit];
+    }
     if(!ok)continue;
-    skyOptions.push({id:"cube:"+dir,label:"Cubemap folder — "+dir,type:"cubemap",faces});
+    if(seen.has("cube:"+dir))continue;
+    seen.add("cube:"+dir);
+    skyOptions.push({id:"cube:"+dir,label:"Cubemap from pack — "+dir,type:"cubemap",faces});
   }
-  const sel=$("sky-source");if(!sel)return;sel.innerHTML="";
-  const none=document.createElement("option");none.value="";none.textContent="None (no skybox)";sel.append(none);
-  skyOptions.forEach((opt,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=opt.label;sel.append(o);});
-  if(skyOptions.length){sel.value="0";$("sky-hint").textContent=skyOptions.length+" skybox source(s) found — pick one for Bloxd";}
-  else $("sky-hint").textContent="No panorama or OptiFine sky detected in this pack";
+  const sel=$("sky-source");
+  if(!sel)return;
+  sel.innerHTML="";
+  const none=document.createElement("option");
+  none.value="";none.textContent="None (no skybox)";
+  sel.append(none);
+  skyOptions.forEach((opt,i)=>{
+    const o=document.createElement("option");
+    o.value=String(i);
+    o.textContent=opt.label;
+    sel.append(o);
+  });
+  if(skyOptions.length){
+    sel.value="0";
+    $("sky-hint").textContent=skyOptions.length+" skybox(es) found in THIS Java pack — pick one to export into skyBoxes/";
+  }else{
+    $("sky-hint").textContent="No sky textures found in this pack (looked for panorama_*, optifine/sky, eCloud, starField, cubemaps)";
+  }
 }
 async function blobToJpeg(blob,quality){
   const bmp=await createImageBitmap(blob);
@@ -274,7 +310,8 @@ async function makeItemGlb(blob,label){
  return new Blob([glb],{type:"model/gltf-binary"});
 }
 async function panoramaToCube(blob){
- const bmp=await createImageBitmap(blob);if(bmp.width/bmp.height<1.9||bmp.width/bmp.height>2.1)throw Error("expected a 2:1 equirectangular panorama");
+ const bmp=await createImageBitmap(blob);
+ if(bmp.width<16||bmp.height<16)throw Error("sky image too small");
  const src=document.createElement("canvas");src.width=bmp.width;src.height=bmp.height;const sctx=src.getContext("2d",{willReadFrequently:true});sctx.drawImage(bmp,0,0);const sourcePixels=sctx.getImageData(0,0,bmp.width,bmp.height).data;
  const size=Math.min(512,Math.max(64,Math.floor(bmp.height/2))),faces={};
  const dirs={px:(u,v)=>[1,-v,-u],nx:(u,v)=>[-1,-v,u],py:(u,v)=>[u,1,v],ny:(u,v)=>[u,-1,-v],pz:(u,v)=>[u,-v,1],nz:(u,v)=>[-u,-v,-1]};
