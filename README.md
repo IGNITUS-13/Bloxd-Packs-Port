@@ -1,32 +1,34 @@
 # Bloxd Packs Port
 
-Herramienta de navegador para portar recursos de packs de Minecraft Java a una estructura de pack para Bloxd.io. El procesamiento ocurre localmente; no hace falta subir un pack de referencia.
+Browser tool to port Minecraft Java texture-pack resources into a Bloxd.io pack layout. Everything runs locally in your browser.
 
-## Comportamiento actual
+**Live page:** https://ignitus-13.github.io/Bloxd-Packs-Port/
 
-- Copia las texturas compatibles de bloques a textures/.
-- Solo crea modelos GLB de ítems cuando el nombre tiene un equivalente explícito en el catálogo de modelos de Bloxd usado para esta herramienta. No crea modelos para spider_eye, golden_apple ni otros ítems sin equivalente confirmado.
-- El generador GLB crea un **cubo unitario** con la textura completa en las seis caras (ya no un prisma fino con UV de 1 px en los laterales). Sigue siendo una aproximación automática, no una reconstrucción fiel de cada modelo de Bloxd.
-- Si el pack Java incluye las seis imágenes panorama_0.png a panorama_5.png, las exporta a skyBoxes/default/ con los nombres px.png, nx.png, py.png, ny.png, pz.png y nz.png.
-- También intenta convertir panoramas equirectangulares 2:1 encontrados en carpetas de cielo a seis caras de cubemap.
-- Puede añadir css/ported-interface.css con selectores de ejemplo.
+## Current behavior
 
-## Limitaciones
+- Copies compatible block/item textures into `textures/`.
+- Builds item **GLB** models only when the name has a confirmed Bloxd equivalent.
+- GLB generator: **pixel extrusion** (Minecraft-style), node `scale` (not `matrix`), no `COLOR_0` — compatible with current Bloxd / [bloxdpackfix](https://bloxdpackfix.pages.dev/) rules.
+- Java `panorama_0`…`5` export to `skyBoxes/default/{px,nx,py,ny,pz,nz}.png`.
+- Optional equirectangular 2:1 sky panoramas → cubemap faces.
+- Optional sample `css/ported-interface.css`.
 
-- Los nombres de destino y modelos deben estar confirmados para Bloxd; no todos los ítems de Minecraft existen en Bloxd.
-- Las seis imágenes panorama del menú de Java se usan como caras del cubemap; la orientación exacta debe comprobarse en juego.
-- Los modelos GLB son cubos texturizados en las 6 caras; no son reconstrucciones fieles de cada objeto de Bloxd.
-- Los sprites de GUI de Minecraft no se convierten automáticamente en CSS de inventario de Bloxd.
+## Limits
 
-## Uso
+- Only confirmed Bloxd texture/model names are mapped.
+- GLBs are automatic approximations, not hand-authored Bloxd models.
+- Minecraft GUI sprites are not converted to Bloxd inventory CSS.
 
-Abre index.html o la página de GitHub Pages, selecciona el ZIP de Minecraft Java, pulsa Convertir y descarga el ZIP generado. JSZip se carga desde jsDelivr, por lo que hace falta conexión a internet para iniciar la herramienta.
+## Usage
 
-## Estructura de salida
+1. Open the live page (or `index.html` locally).
+2. Drop a Minecraft Java pack ZIP.
+3. Set **Pack name** (this becomes the download filename: `Pack-Name-bloxd.zip`).
+4. Convert and download.
 
-- textures/
-- models/
-- css/
-- skyBoxes/default/ con las seis caras px.png, nx.png, py.png, ny.png, pz.png y nz.png cuando se detecta un skybox compatible.
+## Output structure
 
-Proyecto comunitario no afiliado a Mojang/Microsoft ni a Bloxd.io.
+- `textures/`
+- `models/`
+- `css/` (optional)
+- `skyBoxes/default/` when a compatible sky is detected
