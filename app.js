@@ -1,7 +1,7 @@
 (() => {
 "use strict";
-const $=id=>document.getElementById(id), form=$("porter-form"), input=$("pack-file"), status=$("status"), results=$("results"), convert=$("convert-btn"), download=$("download-btn");
-let selected=null, output=null, skyOptions=[];
+const $=id=>document.getElementById(id),form=$("porter-form"),input=$("pack-file"),status=$("status"),results=$("results"),convert=$("convert-btn"),download=$("download-btn");
+let selected=null,output=null,skyOptions=[];
 const aliases={"short_grass":"grass","grass_block_top":"grass_top","grass_block_side":"grass_side","oak_log":"log_oak","oak_log_top":"log_oak_top","spruce_log":"log_spruce","birch_log":"log_birch","jungle_log":"log_jungle","acacia_log":"log_acacia","dark_oak_log":"log_dark_oak","water_still":"water","lava_still":"lava","bow_standby":"bow","cooked_beef":"beef","wood_sword":"wooden_sword","wood_pickaxe":"wooden_pickaxe","wood_axe":"wooden_axe","wood_shovel":"wooden_shovel","wood_hoe":"wooden_hoe","golden_helmet":"golden_helmet","golden_chestplate":"golden_chestplate","golden_leggings":"golden_leggings","golden_boots":"golden_boots","gold_helmet":"golden_helmet","gold_chestplate":"golden_chestplate","gold_leggings":"golden_leggings","gold_boots":"golden_boots"};
 const setStatus=(s,k="")=>{status.textContent=s;status.className="status"+(k?" "+k:"");};
 const clean=s=>(s||"Bloxd-Pack").trim().replace(/[\/:*?"<>|\x00-\x1f]/g,"-").replace(/\s+/g,"-").slice(0,60)||"Bloxd-Pack";
@@ -150,12 +150,6 @@ async function scanSkyOptions(zip){
     $("sky-hint").textContent="No sky textures found in this pack (panorama_*, optifine/sky, eCloud, starField, cubemaps)";
   }
 }
-async function blobToJpeg(blob,quality){
-  const bmp=await createImageBitmap(blob);
-  const c=document.createElement("canvas");c.width=bmp.width;c.height=bmp.height;c.getContext("2d").drawImage(bmp,0,0);bmp.close();
-  const out=await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error("jpeg failed")),"image/jpeg",quality||0.92));
-  return new Uint8Array(await out.arrayBuffer());
-}
 input.addEventListener("change",async()=>{
   selected=input.files?.[0]||null;$("file-name").textContent=selected?.name||"No Java pack selected";output=null;results.hidden=true;resetSkySelect();
   if(!selected||!window.JSZip)return;
@@ -235,7 +229,7 @@ for(const f of images){
     used.add(dest);target.file("textures/"+dest,blob);mapped.push(p+" → textures/"+dest);
   }catch(err){unmapped.push(p+" (armor atlas failed: "+(err?.message||"error")+")");}
 }
-async function recolorBow(blob, target){
+async function recolorBow(blob, targetTint){
   const bmp=await createImageBitmap(blob);
   const c=document.createElement("canvas");c.width=bmp.width;c.height=bmp.height;
   const ctx=c.getContext("2d",{willReadFrequently:true});
@@ -249,10 +243,10 @@ async function recolorBow(blob, target){
   for(let i=0;i<d.length;i+=4){
     if(d[i+3]<40)continue;
     const L=(0.299*d[i]+0.587*d[i+1]+0.114*d[i+2])/maxL;
-    const t=Math.pow(L,0.85);
-    d[i]=Math.min(255,Math.round(target.r*t));
-    d[i+1]=Math.min(255,Math.round(target.g*t));
-    d[i+2]=Math.min(255,Math.round(target.b*t));
+    const tt=Math.pow(L,0.85);
+    d[i]=Math.min(255,Math.round(targetTint.r*tt));
+    d[i+1]=Math.min(255,Math.round(targetTint.g*tt));
+    d[i+2]=Math.min(255,Math.round(targetTint.b*tt));
   }
   ctx.putImageData(img,0,0);
   return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error("recolor failed")),"image/png"));
@@ -378,67 +372,133 @@ async function makeItemGlb(blob,label){
 }
 async function panoramaToCube(blob){
   const bmp = await createImageBitmap(blob);
-  if (bmp.width < 8 || bmp.height < 8) throw Error("sky image too small");
-  const src = document.createElement("canvas");
-  src.width = bmp.width;
-  src.height = bmp.height;
-  const sctx = src.getContext("2d", { willReadFrequently: true });
-  sctx.drawImage(bmp, 0, 0);
-  bmp.close();
-  const readData = sctx.getImageData(0, 0, src.width, src.height);
-  const faceSize = Math.min(512, Math.max(128, Math.floor(readData.width / 4)));
-  function clamp(x, min, max) { return Math.min(max, Math.max(x, min)); }
-  function mod(x, n) { return ((x % n) + n) % n; }
-  function copyBilinear(xFrom, yFrom, write, to) {
-    const { width, height, data } = readData;
-    const xl = clamp(Math.floor(xFrom), 0, width - 1);
-    const xr = clamp(Math.ceil(xFrom), 0, width - 1);
-    const xf = xFrom - xl;
-    const yl = clamp(Math.floor(yFrom), 0, height - 1);
-    const yr = clamp(Math.ceil(yFrom), 0, height - 1);
-    const yf = yFrom - yl;
-    const idx = (x, y) => 4 * (y * width + x);
-    const p00 = idx(xl, yl), p10 = idx(xr, yl), p01 = idx(xl, yr), p11 = idx(xr, yr);
-    for (let c = 0; c < 3; c++) {
-      const p0 = data[p00 + c] * (1 - xf) + data[p10 + c] * xf;
-      const p1 = data[p01 + c] * (1 - xf) + data[p11 + c] * xf;
-      write.data[to + c] = Math.round(p0 * (1 - yf) + p1 * yf);
-    }
-    write.data[to + 3] = 255;
-  }
-  const orientations = {
-    pz: (out, x, y) => { out.x = -1; out.y = -x; out.z = -y; },
-    nz: (out, x, y) => { out.x =  1; out.y =  x; out.z = -y; },
-    px: (out, x, y) => { out.x =  x; out.y = -1; out.z = -y; },
-    nx: (out, x, y) => { out.x = -x; out.y =  1; out.z = -y; },
-    py: (out, x, y) => { out.x = -y; out.y = -x; out.z =  1; },
-    ny: (out, x, y) => { out.x =  y; out.y = -x; out.z = -1; }
-  };
-  const faces = {};
-  const cube = {};
-  for (const [name, orient] of Object.entries(orientations)) {
-    const write = new ImageData(faceSize, faceSize);
-    for (let x = 0; x < faceSize; x++) {
-      for (let y = 0; y < faceSize; y++) {
-        const to = 4 * (y * faceSize + x);
-        orient(cube, 2 * (x + 0.5) / faceSize - 1, 2 * (y + 0.5) / faceSize - 1);
-        const r = Math.sqrt(cube.x * cube.x + cube.y * cube.y + cube.z * cube.z) || 1;
-        const lon = mod(Math.atan2(cube.y, cube.x), 2 * Math.PI);
-        const lat = Math.acos(cube.z / r);
-        copyBilinear(
-          readData.width * lon / (Math.PI * 2) - 0.5,
-          readData.height * lat / Math.PI - 0.5,
-          write, to
-        );
-      }
-    }
+  const w = bmp.width, h = bmp.height;
+  if (w < 8 || h < 8) { bmp.close(); throw Error("sky image too small"); }
+  const ratio = w / h;
+  function canvasFace(size) {
     const c = document.createElement("canvas");
-    c.width = c.height = faceSize;
-    c.getContext("2d").putImageData(write, 0, 0);
-    faces[name] = await new Promise((res, rej) =>
-      c.toBlob(b => b ? res(b) : rej(Error("cube face failed")), "image/png")
+    c.width = c.height = size;
+    return c;
+  }
+  async function canvasToPng(c) {
+    return await new Promise((res, rej) =>
+      c.toBlob(b => b ? res(b) : rej(Error("png failed")), "image/png")
     );
   }
+  async function cropCell(sx, sy, sw, sh, outSize) {
+    const c = canvasFace(outSize);
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, outSize, outSize);
+    return await canvasToPng(c);
+  }
+  if (ratio > 1.7 && ratio < 2.3) {
+    const src = document.createElement("canvas");
+    src.width = w; src.height = h;
+    const sctx = src.getContext("2d", { willReadFrequently: true });
+    sctx.drawImage(bmp, 0, 0);
+    const readData = sctx.getImageData(0, 0, w, h);
+    const faceSize = Math.min(512, Math.max(128, Math.floor(w / 4)));
+    function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
+    function mod(x, n) { return ((x % n) + n) % n; }
+    function copyBilinear(xFrom, yFrom, write, to) {
+      const { width, height, data } = readData;
+      const xl = clamp(Math.floor(xFrom), 0, width - 1);
+      const xr = clamp(Math.ceil(xFrom), 0, width - 1);
+      const xf = xFrom - xl;
+      const yl = clamp(Math.floor(yFrom), 0, height - 1);
+      const yr = clamp(Math.ceil(yFrom), 0, height - 1);
+      const yf = yFrom - yl;
+      const idx = (x, y) => 4 * (y * width + x);
+      const p00 = idx(xl, yl), p10 = idx(xr, yl), p01 = idx(xl, yr), p11 = idx(xr, yr);
+      for (let c = 0; c < 3; c++) {
+        const p0 = data[p00 + c] * (1 - xf) + data[p10 + c] * xf;
+        const p1 = data[p01 + c] * (1 - xf) + data[p11 + c] * xf;
+        write.data[to + c] = Math.round(p0 * (1 - yf) + p1 * yf);
+      }
+      write.data[to + 3] = 255;
+    }
+    const orientations = {
+      pz: (o, x, y) => { o.x = -1; o.y = -x; o.z = -y; },
+      nz: (o, x, y) => { o.x =  1; o.y =  x; o.z = -y; },
+      px: (o, x, y) => { o.x =  x; o.y = -1; o.z = -y; },
+      nx: (o, x, y) => { o.x = -x; o.y =  1; o.z = -y; },
+      py: (o, x, y) => { o.x = -y; o.y = -x; o.z =  1; },
+      ny: (o, x, y) => { o.x =  y; o.y = -x; o.z = -1; }
+    };
+    const faces = {};
+    const cube = {};
+    for (const [name, orient] of Object.entries(orientations)) {
+      const write = new ImageData(faceSize, faceSize);
+      for (let x = 0; x < faceSize; x++) {
+        for (let y = 0; y < faceSize; y++) {
+          const to = 4 * (y * faceSize + x);
+          orient(cube, 2 * (x + 0.5) / faceSize - 1, 2 * (y + 0.5) / faceSize - 1);
+          const r = Math.sqrt(cube.x * cube.x + cube.y * cube.y + cube.z * cube.z) || 1;
+          const lon = mod(Math.atan2(cube.y, cube.x), 2 * Math.PI);
+          const lat = Math.acos(cube.z / r);
+          copyBilinear(w * lon / (Math.PI * 2) - 0.5, h * lat / Math.PI - 0.5, write, to);
+        }
+      }
+      const c = canvasFace(faceSize);
+      c.getContext("2d").putImageData(write, 0, 0);
+      faces[name] = await canvasToPng(c);
+    }
+    bmp.close();
+    return faces;
+  }
+  if (Math.abs(ratio - 1.5) < 0.2) {
+    const cw = Math.floor(w / 3), ch = Math.floor(h / 2);
+    const size = Math.min(cw, ch, 512);
+    const faces = {
+      ny: await cropCell(0,      0,  cw, ch, size),
+      py: await cropCell(cw,     0,  cw, ch, size),
+      nz: await cropCell(cw * 2, 0,  cw, ch, size),
+      nx: await cropCell(0,      ch, cw, ch, size),
+      pz: await cropCell(cw,     ch, cw, ch, size),
+      px: await cropCell(cw * 2, ch, cw, ch, size)
+    };
+    bmp.close();
+    return faces;
+  }
+  if (Math.abs(ratio - 4 / 3) < 0.15 && w >= 4 * 64) {
+    const s = Math.floor(w / 4);
+    if (h >= 3 * s) {
+      const faces = {
+        py: await cropCell(s, 0, s, s, Math.min(s, 512)),
+        nx: await cropCell(0, s, s, s, Math.min(s, 512)),
+        pz: await cropCell(s, s, s, s, Math.min(s, 512)),
+        px: await cropCell(2 * s, s, s, s, Math.min(s, 512)),
+        nz: await cropCell(3 * s, s, s, s, Math.min(s, 512)),
+        ny: await cropCell(s, 2 * s, s, s, Math.min(s, 512))
+      };
+      bmp.close();
+      return faces;
+    }
+  }
+  const size = Math.min(512, Math.max(w, h));
+  async function stretchFull() {
+    const c = canvasFace(size);
+    c.getContext("2d").drawImage(bmp, 0, 0, w, h, 0, 0, size, size);
+    return await canvasToPng(c);
+  }
+  async function stretchStrip(y0, y1) {
+    const c = canvasFace(size);
+    const sh = Math.max(1, y1 - y0);
+    c.getContext("2d").drawImage(bmp, 0, y0, w, sh, 0, 0, size, size);
+    return await canvasToPng(c);
+  }
+  const topH = Math.max(1, Math.floor(h * 0.35));
+  const botY = Math.floor(h * 0.65);
+  const faces = {
+    px: await stretchFull(),
+    nx: await stretchFull(),
+    pz: await stretchFull(),
+    nz: await stretchFull(),
+    py: await stretchStrip(0, topH),
+    ny: await stretchStrip(botY, h)
+  };
+  bmp.close();
   return faces;
 }
 async function toPngBlob(blob){
