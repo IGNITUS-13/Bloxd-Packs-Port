@@ -8,7 +8,7 @@ const clean=s=>(s||"Bloxd-Pack").trim().replace(/[\/:*?"<>|\x00-\x1f]/g,"-").rep
 const stem=p=>p.split("/").pop().replace(/\.(png|jpe?g|webp)$/i,"").toLowerCase();
 const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,"");
 function mapName(path,targets){let n=aliases[stem(path)]||stem(path);if(targets){if(targets.has(n.toLowerCase()))return n;let hits=[...targets].filter(t=>norm(t)===norm(n));return hits.length===1?hits[0]:null;}return /^[a-z0-9_. -]+$/i.test(n)?n:null;}
-function css(name){return "/* "+name+" — sample CSS. Check selectors against the current Bloxd UI. */\n:root{--ported-accent:#b58cff;--ported-panel:rgba(20,20,24,.94)}\n.InventoryPanel{background:var(--ported-panel);border:1px solid var(--ported-accent)}\n.InventorySlot{background:rgba(30,30,34,.9);border:1px solid rgba(255,255,255,.12)}\n.InventorySlot:hover{border-color:var(--ported-accent)}\n";}
+function css(name){return "/* "+name+" — sample CSS. Check selectors against the current Bloxd UI. */\n:root{--ported-accent:#ff7138;--ported-panel:rgba(20,20,24,.94)}\n.InventoryPanel{background:var(--ported-panel);border:1px solid var(--ported-accent)}\n.InventorySlot{background:rgba(30,30,34,.9);border:1px solid rgba(255,255,255,.12)}\n.InventorySlot:hover{border-color:var(--ported-accent)}\n";}
 function list(id,items,empty){let el=$(id);el.replaceChildren();if(!items.length){let li=document.createElement("li");li.textContent=empty;el.append(li);return;}items.slice(0,300).forEach(v=>{let li=document.createElement("li");li.textContent=v;el.append(li);});if(items.length>300){let li=document.createElement("li");li.textContent="… and "+(items.length-300)+" more";el.append(li);}}
 function clearSkyObjectUrls(){if(window.__skyUrls){window.__skyUrls.forEach(u=>URL.revokeObjectURL(u));}window.__skyUrls=[];}
 function resetSkySelect(msg){
@@ -69,8 +69,8 @@ async function scanSkyOptions(zip){
     if(seen.has(p))continue;
     seen.add(p);
     const label=inSkyDir
-      ? ("OptiFine/MCPatcher — "+p.split("/").slice(-3).join("/"))
-      : ("Sky texture — "+leaf);
+      ? ("OptiFine → 6 faces: "+p.split("/").slice(-3).join("/"))
+      : ("Sky → 6 faces: "+leaf);
     skyOptions.push({id:"eq:"+p,label:label,type:"equirect",file:f,path:p});
   }
   const byDir={};
@@ -107,7 +107,6 @@ async function scanSkyOptions(zip){
     none.innerHTML='<div class="sky-thumb sky-thumb-none">None</div><span class="sky-card-label">No skybox</span>';
     none.addEventListener("click",()=>selectSkyCard(none,""));
     gal.append(none);
-
     for(let i=0;i<skyOptions.length;i++){
       const opt=skyOptions[i];
       const btn=document.createElement("button");
@@ -146,7 +145,7 @@ async function scanSkyOptions(zip){
   }
   if(hidden)hidden.value=skyOptions.length?"0":"";
   if(skyOptions.length){
-    $("sky-hint").textContent=skyOptions.length+" skybox(es) found in THIS Java pack — click a preview to select";
+    $("sky-hint").textContent=skyOptions.length+" skybox(es) found — each converts to 6 Bloxd faces (px/nx/py/ny/pz/nz)";
   }else{
     $("sky-hint").textContent="No sky textures found in this pack (panorama_*, optifine/sky, eCloud, starField, cubemaps)";
   }
@@ -206,7 +205,7 @@ if(skyIdx!==""&&skyOptions[Number(skyIdx)]){
     }else if(opt.type==="equirect"){
       const faces=await panoramaToCube(await opt.file.async("blob"));
       for(const face of faceOrder){target.file("skyBoxes/"+skySlot+"/"+face+".jpg",await blobToJpeg(faces[face]));counts.skyBoxes++;}
-      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.jpg");
+      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.jpg (converted to 6 faces)");
     }
   }catch(err){unmapped.push("Skybox export failed: "+(err?.message||"error"));}
 }
@@ -378,17 +377,56 @@ async function makeItemGlb(blob,label){
  return new Blob([glb],{type:"model/gltf-binary"});
 }
 async function panoramaToCube(blob){
- const bmp=await createImageBitmap(blob);
- if(bmp.width<16||bmp.height<16)throw Error("sky image too small");
- const src=document.createElement("canvas");src.width=bmp.width;src.height=bmp.height;const sctx=src.getContext("2d",{willReadFrequently:true});sctx.drawImage(bmp,0,0);const sourcePixels=sctx.getImageData(0,0,bmp.width,bmp.height).data;
- const size=Math.min(512,Math.max(64,Math.floor(bmp.height/2))),faces={};
- const dirs={px:(u,v)=>[1,-v,-u],nx:(u,v)=>[-1,-v,u],py:(u,v)=>[u,1,v],ny:(u,v)=>[u,-1,-v],pz:(u,v)=>[u,-v,1],nz:(u,v)=>[-u,-v,-1]};
- for(const [name,dir] of Object.entries(dirs)){
-  const c=document.createElement("canvas");c.width=c.height=size;const ctx=c.getContext("2d"),im=ctx.createImageData(size,size);
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){let u=2*(x+.5)/size-1,v=2*(y+.5)/size-1,[dx,dy,dz]=dir(u,v),len=Math.hypot(dx,dy,dz);dx/=len;dy/=len;dz/=len;let sx=(Math.atan2(dz,dx)/(2*Math.PI)+.5)*bmp.width,sy=(.5-Math.asin(Math.max(-1,Math.min(1,dy)))/Math.PI)*bmp.height;sx=((Math.floor(sx)%bmp.width)+bmp.width)%bmp.width;sy=Math.max(0,Math.min(bmp.height-1,Math.floor(sy)));const si=(sy*bmp.width+sx)*4,i=(y*size+x)*4;im.data[i]=sourcePixels[si];im.data[i+1]=sourcePixels[si+1];im.data[i+2]=sourcePixels[si+2];im.data[i+3]=sourcePixels[si+3];}
-  ctx.putImageData(im,0,0);faces[name]=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error("could not create PNG")),"image/png"));
- }
- bmp.close();return faces;
+  const bmp=await createImageBitmap(blob);
+  if(bmp.width<8||bmp.height<8)throw Error("sky image too small");
+  const srcW=bmp.width, srcH=bmp.height;
+  const src=document.createElement("canvas");
+  src.width=srcW; src.height=srcH;
+  const sctx=src.getContext("2d",{willReadFrequently:true});
+  sctx.drawImage(bmp,0,0);
+  const sourcePixels=sctx.getImageData(0,0,srcW,srcH).data;
+  bmp.close();
+  const size=Math.min(512, Math.max(128, Math.floor(Math.max(srcW,srcH)/2)));
+  function sample(lon, lat){
+    let u=(lon/(2*Math.PI)+0.5)*srcW;
+    let v=(0.5-lat/Math.PI)*srcH;
+    u=((Math.floor(u)%srcW)+srcW)%srcW;
+    v=Math.max(0,Math.min(srcH-1,Math.floor(v)));
+    const i=(v*srcW+u)*4;
+    return [sourcePixels[i],sourcePixels[i+1],sourcePixels[i+2],sourcePixels[i+3]];
+  }
+  const dirs={
+    px:(x,y)=>[ 1, -y, -x],
+    nx:(x,y)=>[-1, -y,  x],
+    py:(x,y)=>[ x,  1,  y],
+    ny:(x,y)=>[ x, -1, -y],
+    pz:(x,y)=>[ x, -y,  1],
+    nz:(x,y)=>[-x, -y, -1]
+  };
+  const faces={};
+  for(const [name,dirFn] of Object.entries(dirs)){
+    const c=document.createElement("canvas");
+    c.width=c.height=size;
+    const ctx=c.getContext("2d");
+    const im=ctx.createImageData(size,size);
+    for(let y=0;y<size;y++){
+      for(let x=0;x<size;x++){
+        const lx=2*(x+0.5)/size-1;
+        const ly=2*(y+0.5)/size-1;
+        let [dx,dy,dz]=dirFn(lx,ly);
+        const len=Math.hypot(dx,dy,dz)||1;
+        dx/=len; dy/=len; dz/=len;
+        const lon=Math.atan2(dz,dx);
+        const lat=Math.asin(Math.max(-1,Math.min(1,dy)));
+        const [r,g,b,a]=sample(lon,lat);
+        const i=(y*size+x)*4;
+        im.data[i]=r; im.data[i+1]=g; im.data[i+2]=b; im.data[i+3]=a===0?255:a;
+      }
+    }
+    ctx.putImageData(im,0,0);
+    faces[name]=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error("cube face failed")),"image/png"));
+  }
+  return faces;
 }
 function toPng(blob){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(blob),img=new Image();img.onload=()=>{try{const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext("2d").drawImage(img,0,0);c.toBlob(b=>b?resolve(b):reject(Error("PNG conversion failed")),"image/png");}catch(e){reject(e);}finally{URL.revokeObjectURL(url);}};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("Unsupported image"));};img.src=url;});}
 download.addEventListener("click",()=>{if(!output)return;const url=URL.createObjectURL(output),a=document.createElement("a");a.href=url;a.download=clean($("pack-name").value)+"-bloxd.zip";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
