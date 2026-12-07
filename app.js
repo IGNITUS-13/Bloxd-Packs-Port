@@ -46,15 +46,18 @@ $("report-note").textContent="GLB models: pixel extrusion, no matrix, no COLOR_0
 function align4(n){return (n+3)&~3;}
 async function makeItemGlb(blob,label){
  const bitmap=await createImageBitmap(blob);
- const w=bitmap.width,h=bitmap.height;
- if(!w||!h)throw Error("empty image");
+ const srcW=bitmap.width,srcH=bitmap.height;
+ if(!srcW||!srcH)throw Error("empty image");
+ const meshMax=32;
+ const meshW=Math.min(srcW,meshMax),meshH=Math.min(srcH,meshMax);
  const canvas=document.createElement("canvas");
- canvas.width=w;canvas.height=h;
+ canvas.width=meshW;canvas.height=meshH;
  const ctx=canvas.getContext("2d",{willReadFrequently:true});
- ctx.drawImage(bitmap,0,0);
- const {data}=ctx.getImageData(0,0,w,h);
+ ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(bitmap,0,0,meshW,meshH);
+ const {data}=ctx.getImageData(0,0,meshW,meshH);
  bitmap.close();
- const px=1/Math.max(w,h);
+ const px=1/Math.max(meshW,meshH);
  const thickness=1/64;
  const positions=[],normals=[],uvs=[],indices=[];
  function addBox(x0,y0,x1,y1,z0,z1,u0,v0,u1,v1){
@@ -73,19 +76,20 @@ async function makeItemGlb(blob,label){
   });
  }
  let opaque=0;
- for(let py=0;py<h;py++){
-  for(let px_i=0;px_i<w;px_i++){
-   const i=(py*w+px_i)*4;
+ for(let py=0;py<meshH;py++){
+  for(let px_i=0;px_i<meshW;px_i++){
+   const i=(py*meshW+px_i)*4;
    if(data[i+3]<16)continue;
    opaque++;
    const x0=px_i*px, x1=(px_i+1)*px;
-   const y0=(h-1-py)*px, y1=(h-py)*px;
-   const u0=px_i/w, u1=(px_i+1)/w;
-   const v0=py/h, v1=(py+1)/h;
+   const y0=(meshH-1-py)*px, y1=(meshH-py)*px;
+   const u0=px_i/meshW, u1=(px_i+1)/meshW;
+   const v0=py/meshH, v1=(py+1)/meshH;
    addBox(x0,y0,x1,y1,0,thickness,u0,v0,u1,v1);
   }
  }
  if(!opaque)throw Error("texture has no opaque pixels");
+ if(positions.length/3>65535)throw Error("model would exceed Bloxd vertex limit");
  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
  for(let i=0;i<positions.length;i+=3){
   minX=Math.min(minX,positions[i]);maxX=Math.max(maxX,positions[i]);
