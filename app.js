@@ -145,7 +145,7 @@ async function scanSkyOptions(zip){
   }
   if(hidden)hidden.value=skyOptions.length?"0":"";
   if(skyOptions.length){
-    $("sky-hint").textContent=skyOptions.length+" skybox(es) found — each converts to 6 Bloxd faces (px/nx/py/ny/pz/nz)";
+    $("sky-hint").textContent=skyOptions.length+" skybox(es) found — each converts to 6 Bloxd faces (px/nx/py/ny/pz/nz).png";
   }else{
     $("sky-hint").textContent="No sky textures found in this pack (panorama_*, optifine/sky, eCloud, starField, cubemaps)";
   }
@@ -197,15 +197,15 @@ if(skyIdx!==""&&skyOptions[Number(skyIdx)]){
   const opt=skyOptions[Number(skyIdx)];
   try{
     if(opt.type==="faces"){
-      for(const [i,file] of Object.entries(opt.faces)){const face=panToFace[Number(i)]||faceOrder[Number(i)]||("f"+i);target.file("skyBoxes/"+skySlot+"/"+face+".jpg",await blobToJpeg(await file.async("blob")));counts.skyBoxes++;}
-      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.jpg");
+      for(const [i,file] of Object.entries(opt.faces)){const face=panToFace[Number(i)]||faceOrder[Number(i)]||("f"+i);target.file("skyBoxes/"+skySlot+"/"+face+".png",await toPngBlob(await file.async("blob")));counts.skyBoxes++;}
+      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.png");
     }else if(opt.type==="cubemap"){
-      for(const face of faceOrder){target.file("skyBoxes/"+skySlot+"/"+face+".jpg",await blobToJpeg(await opt.faces[face].async("blob")));counts.skyBoxes++;}
-      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.jpg");
+      for(const face of faceOrder){target.file("skyBoxes/"+skySlot+"/"+face+".png",await toPngBlob(await opt.faces[face].async("blob")));counts.skyBoxes++;}
+      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.png");
     }else if(opt.type==="equirect"){
       const faces=await panoramaToCube(await opt.file.async("blob"));
-      for(const face of faceOrder){target.file("skyBoxes/"+skySlot+"/"+face+".jpg",await blobToJpeg(faces[face]));counts.skyBoxes++;}
-      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.jpg (converted to 6 faces)");
+      for(const face of faceOrder){target.file("skyBoxes/"+skySlot+"/"+face+".png",faces[face]);counts.skyBoxes++;}
+      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.png (converted to 6 faces)");
     }
   }catch(err){unmapped.push("Skybox export failed: "+(err?.message||"error"));}
 }
@@ -377,56 +377,73 @@ async function makeItemGlb(blob,label){
  return new Blob([glb],{type:"model/gltf-binary"});
 }
 async function panoramaToCube(blob){
-  const bmp=await createImageBitmap(blob);
-  if(bmp.width<8||bmp.height<8)throw Error("sky image too small");
-  const srcW=bmp.width, srcH=bmp.height;
-  const src=document.createElement("canvas");
-  src.width=srcW; src.height=srcH;
-  const sctx=src.getContext("2d",{willReadFrequently:true});
-  sctx.drawImage(bmp,0,0);
-  const sourcePixels=sctx.getImageData(0,0,srcW,srcH).data;
+  const bmp = await createImageBitmap(blob);
+  if (bmp.width < 8 || bmp.height < 8) throw Error("sky image too small");
+  const src = document.createElement("canvas");
+  src.width = bmp.width;
+  src.height = bmp.height;
+  const sctx = src.getContext("2d", { willReadFrequently: true });
+  sctx.drawImage(bmp, 0, 0);
   bmp.close();
-  const size=Math.min(512, Math.max(128, Math.floor(Math.max(srcW,srcH)/2)));
-  function sample(lon, lat){
-    let u=(lon/(2*Math.PI)+0.5)*srcW;
-    let v=(0.5-lat/Math.PI)*srcH;
-    u=((Math.floor(u)%srcW)+srcW)%srcW;
-    v=Math.max(0,Math.min(srcH-1,Math.floor(v)));
-    const i=(v*srcW+u)*4;
-    return [sourcePixels[i],sourcePixels[i+1],sourcePixels[i+2],sourcePixels[i+3]];
+  const readData = sctx.getImageData(0, 0, src.width, src.height);
+  const faceSize = Math.min(512, Math.max(128, Math.floor(readData.width / 4)));
+  function clamp(x, min, max) { return Math.min(max, Math.max(x, min)); }
+  function mod(x, n) { return ((x % n) + n) % n; }
+  function copyBilinear(xFrom, yFrom, write, to) {
+    const { width, height, data } = readData;
+    const xl = clamp(Math.floor(xFrom), 0, width - 1);
+    const xr = clamp(Math.ceil(xFrom), 0, width - 1);
+    const xf = xFrom - xl;
+    const yl = clamp(Math.floor(yFrom), 0, height - 1);
+    const yr = clamp(Math.ceil(yFrom), 0, height - 1);
+    const yf = yFrom - yl;
+    const idx = (x, y) => 4 * (y * width + x);
+    const p00 = idx(xl, yl), p10 = idx(xr, yl), p01 = idx(xl, yr), p11 = idx(xr, yr);
+    for (let c = 0; c < 3; c++) {
+      const p0 = data[p00 + c] * (1 - xf) + data[p10 + c] * xf;
+      const p1 = data[p01 + c] * (1 - xf) + data[p11 + c] * xf;
+      write.data[to + c] = Math.round(p0 * (1 - yf) + p1 * yf);
+    }
+    write.data[to + 3] = 255;
   }
-  const dirs={
-    px:(x,y)=>[ 1, -y, -x],
-    nx:(x,y)=>[-1, -y,  x],
-    py:(x,y)=>[ x,  1,  y],
-    ny:(x,y)=>[ x, -1, -y],
-    pz:(x,y)=>[ x, -y,  1],
-    nz:(x,y)=>[-x, -y, -1]
+  const orientations = {
+    pz: (out, x, y) => { out.x = -1; out.y = -x; out.z = -y; },
+    nz: (out, x, y) => { out.x =  1; out.y =  x; out.z = -y; },
+    px: (out, x, y) => { out.x =  x; out.y = -1; out.z = -y; },
+    nx: (out, x, y) => { out.x = -x; out.y =  1; out.z = -y; },
+    py: (out, x, y) => { out.x = -y; out.y = -x; out.z =  1; },
+    ny: (out, x, y) => { out.x =  y; out.y = -x; out.z = -1; }
   };
-  const faces={};
-  for(const [name,dirFn] of Object.entries(dirs)){
-    const c=document.createElement("canvas");
-    c.width=c.height=size;
-    const ctx=c.getContext("2d");
-    const im=ctx.createImageData(size,size);
-    for(let y=0;y<size;y++){
-      for(let x=0;x<size;x++){
-        const lx=2*(x+0.5)/size-1;
-        const ly=2*(y+0.5)/size-1;
-        let [dx,dy,dz]=dirFn(lx,ly);
-        const len=Math.hypot(dx,dy,dz)||1;
-        dx/=len; dy/=len; dz/=len;
-        const lon=Math.atan2(dz,dx);
-        const lat=Math.asin(Math.max(-1,Math.min(1,dy)));
-        const [r,g,b,a]=sample(lon,lat);
-        const i=(y*size+x)*4;
-        im.data[i]=r; im.data[i+1]=g; im.data[i+2]=b; im.data[i+3]=a===0?255:a;
+  const faces = {};
+  const cube = {};
+  for (const [name, orient] of Object.entries(orientations)) {
+    const write = new ImageData(faceSize, faceSize);
+    for (let x = 0; x < faceSize; x++) {
+      for (let y = 0; y < faceSize; y++) {
+        const to = 4 * (y * faceSize + x);
+        orient(cube, 2 * (x + 0.5) / faceSize - 1, 2 * (y + 0.5) / faceSize - 1);
+        const r = Math.sqrt(cube.x * cube.x + cube.y * cube.y + cube.z * cube.z) || 1;
+        const lon = mod(Math.atan2(cube.y, cube.x), 2 * Math.PI);
+        const lat = Math.acos(cube.z / r);
+        copyBilinear(
+          readData.width * lon / (Math.PI * 2) - 0.5,
+          readData.height * lat / Math.PI - 0.5,
+          write, to
+        );
       }
     }
-    ctx.putImageData(im,0,0);
-    faces[name]=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error("cube face failed")),"image/png"));
+    const c = document.createElement("canvas");
+    c.width = c.height = faceSize;
+    c.getContext("2d").putImageData(write, 0, 0);
+    faces[name] = await new Promise((res, rej) =>
+      c.toBlob(b => b ? res(b) : rej(Error("cube face failed")), "image/png")
+    );
   }
   return faces;
+}
+async function toPngBlob(blob){
+  if(/png/i.test(blob.type||""))return blob;
+  return await toPng(blob);
 }
 function toPng(blob){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(blob),img=new Image();img.onload=()=>{try{const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext("2d").drawImage(img,0,0);c.toBlob(b=>b?resolve(b):reject(Error("PNG conversion failed")),"image/png");}catch(e){reject(e);}finally{URL.revokeObjectURL(url);}};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("Unsupported image"));};img.src=url;});}
 download.addEventListener("click",()=>{if(!output)return;const url=URL.createObjectURL(output),a=document.createElement("a");a.href=url;a.download=clean($("pack-name").value)+"-bloxd.zip";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
