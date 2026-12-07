@@ -2,7 +2,7 @@
 "use strict";
 const $=id=>document.getElementById(id), form=$("porter-form"), input=$("pack-file"), status=$("status"), results=$("results"), convert=$("convert-btn"), download=$("download-btn");
 let selected=null, output=null, skyOptions=[];
-const aliases={"short_grass":"grass","grass_block_top":"grass_top","grass_block_side":"grass_side","oak_log":"log_oak","oak_log_top":"log_oak_top","spruce_log":"log_spruce","birch_log":"log_birch","jungle_log":"log_jungle","acacia_log":"log_acacia","dark_oak_log":"log_dark_oak","water_still":"water","lava_still":"lava","bow_standby":"bow","cooked_beef":"beef","wood_sword":"wooden_sword","wood_pickaxe":"wooden_pickaxe","wood_axe":"wooden_axe","wood_shovel":"wooden_shovel","wood_hoe":"wooden_hoe"};
+const aliases={"short_grass":"grass","grass_block_top":"grass_top","grass_block_side":"grass_side","oak_log":"log_oak","oak_log_top":"log_oak_top","spruce_log":"log_spruce","birch_log":"log_birch","jungle_log":"log_jungle","acacia_log":"log_acacia","dark_oak_log":"log_dark_oak","water_still":"water","lava_still":"lava","bow_standby":"bow","cooked_beef":"beef","wood_sword":"wooden_sword","wood_pickaxe":"wooden_pickaxe","wood_axe":"wooden_axe","wood_shovel":"wooden_shovel","wood_hoe":"wooden_hoe","golden_helmet":"golden_helmet","golden_chestplate":"golden_chestplate","golden_leggings":"golden_leggings","golden_boots":"golden_boots","gold_helmet":"golden_helmet","gold_chestplate":"golden_chestplate","gold_leggings":"golden_leggings","gold_boots":"golden_boots"};
 const setStatus=(s,k="")=>{status.textContent=s;status.className="status"+(k?" "+k:"");};
 const clean=s=>(s||"Bloxd-Pack").trim().replace(/[\/:*?"<>|\x00-\x1f]/g,"-").replace(/\s+/g,"-").slice(0,60)||"Bloxd-Pack";
 const stem=p=>p.split("/").pop().replace(/\.(png|jpe?g|webp)$/i,"").toLowerCase();
@@ -133,13 +133,19 @@ try{
 const source=await JSZip.loadAsync(selected,{checkCRC32:true}),files=Object.values(source.files).filter(f=>!f.dir&&!f.name.startsWith("__MACOSX/")),target=new JSZip(),name=clean($("pack-name").value),mapped=[],unmapped=[],used=new Set();let skipped=0,counts={models:0,css:0,skyBoxes:0};
 const images=files.filter(f=>/\.(png|jpe?g|webp)$/i.test(f.name));if(!images.length)throw Error("No PNG/JPG/WebP images found.");
 const itemModels=new Map([
- ["apple","Apple"],["bread","Bread"],["coal","Coal"],["diamond","Diamond"],["diamond_sword","Diamond Sword"],["diamond_axe","Diamond Axe"],["diamond_pickaxe","Diamond Pickaxe"],["diamond_hoe","Diamond Hoe"],["diamond_shovel","Diamond Spade"],["diamond_spade","Diamond Spade"],["iron_sword","Iron Sword"],["iron_axe","Iron Axe"],["iron_pickaxe","Iron Pickaxe"],["iron_hoe","Iron Hoe"],["iron_shovel","Iron Spade"],["iron_spade","Iron Spade"],["golden_sword","Gold Sword"],["gold_sword","Gold Sword"],["golden_axe","Gold Axe"],["gold_axe","Gold Axe"],["golden_pickaxe","Gold Pickaxe"],["gold_pickaxe","Gold Pickaxe"],["golden_hoe","Gold Hoe"],["gold_hoe","Gold Hoe"],["wooden_sword","Wood Sword"],["wood_sword","Wood Sword"],["wooden_axe","Wood Axe"],["wood_axe","Wood Axe"],["wooden_pickaxe","Wood Pickaxe"],["wood_pickaxe","Wood Pickaxe"],["wooden_hoe","Wood Hoe"],["wood_hoe","Wood Hoe"],["stone_sword","Stone Sword"],["stone_axe","Stone Axe"],["stone_pickaxe","Stone Pickaxe"],["stone_hoe","Stone Hoe"],["stone_shovel","Stone Spade"],["stone_spade","Stone Spade"],["stick","Stick"],["arrow","Arrow"],["bow","Wood Bow"],["bucket","Bucket"],["water_bucket","Water Bucket"],["lava_bucket","Lava Bucket"],["carrot","Carrot"],["baked_potato","Baked Potato"],["potato","Raw Potato"],["bone","Bone"],["bone_meal","Bone Meal"],["wheat","Wheat"],["melon_slice","Melon Slice"],["watermelon_slice","Watermelon Slice"],["pumpkin_pie","Pumpkin Pie"],["beetroot","Beetroot"],["mushroom_stew","Mushroom Soup"],["snowball","Snowball"],["book","Book"],["compass","Compass"],["rotten_flesh","Rotten Flesh"],["raw_iron","Raw Iron"],["raw_gold","Raw Gold"],["iron_ingot","Iron Bar"],["gold_ingot","Gold Bar"],["potion","Potion"],["shears","Shears"],["name_tag","Name Tag"],["leather","Leather"],["saddle","Saddle"],["cooked_beef","Steak"],["beef","Raw Beef"],["cooked_porkchop","Cooked Porkchop"],["porkchop","Raw Porkchop"],["cooked_mutton","Cooked Mutton"],["mutton","Raw Mutton"]
+ ["apple","Apple"],["bread","Bread"],["coal","Coal"],["diamond","Diamond"],["diamond_sword","Diamond Sword"],["diamond_axe","Diamond Axe"],["diamond_pickaxe","Diamond Pickaxe"],["diamond_hoe","Diamond Hoe"],["diamond_shovel","Diamond Spade"],["diamond_spade","Diamond Spade"],["iron_sword","Iron Sword"],["iron_axe","Iron Axe"],["iron_pickaxe","Iron Pickaxe"],["iron_hoe","Iron Hoe"],["iron_shovel","Iron Spade"],["iron_spade","Iron Spade"],["golden_sword","Gold Sword"],["gold_sword","Gold Sword"],["golden_axe","Gold Axe"],["gold_axe","Gold Axe"],["golden_pickaxe","Gold Pickaxe"],["gold_pickaxe","Gold Pickaxe"],["golden_hoe","Gold Hoe"],["gold_hoe","Gold Hoe"],["wooden_sword","Wood Sword"],["wood_sword","Wood Sword"],["wooden_axe","Wood Axe"],["wood_axe","Wood Axe"],["wooden_pickaxe","Wood Pickaxe"],["wood_pickaxe","Wood Pickaxe"],["wooden_hoe","Wood Hoe"],["wood_hoe","Wood Hoe"],["stone_sword","Stone Sword"],["stone_axe","Stone Axe"],["stone_pickaxe","Stone Pickaxe"],["stone_hoe","Stone Hoe"],["stone_shovel","Stone Spade"],["stone_spade","Stone Spade"],["stick","Stick"],["arrow","Arrow"],["bow","Wood Bow"],["bucket","Bucket"],["water_bucket","Water Bucket"],["lava_bucket","Lava Bucket"],["carrot","Carrot"],["baked_potato","Baked Potato"],["potato","Raw Potato"],["bone","Bone"],["bone_meal","Bone Meal"],["wheat","Wheat"],["melon_slice","Melon Slice"],["watermelon_slice","Watermelon Slice"],["pumpkin_pie","Pumpkin Pie"],["beetroot","Beetroot"],["mushroom_stew","Mushroom Soup"],["snowball","Snowball"],["book","Book"],["compass","Compass"],["rotten_flesh","Rotten Flesh"],["raw_iron","Raw Iron"],["raw_gold","Raw Gold"],["iron_ingot","Iron Bar"],["gold_ingot","Gold Bar"],["potion","Potion"],["shears","Shears"],["name_tag","Name Tag"],["leather","Leather"],["saddle","Saddle"],["cooked_beef","Steak"],["beef","Raw Beef"],["cooked_porkchop","Cooked Porkchop"],["porkchop","Raw Porkchop"],["cooked_mutton","Cooked Mutton"],["mutton","Raw Mutton"],
+ ["diamond_helmet","Diamond Helmet"],["diamond_chestplate","Diamond Chestplate"],["diamond_leggings","Diamond Leggings"],["diamond_boots","Diamond Boots"],["diamond_gauntlets","Diamond Gauntlets"],
+ ["iron_helmet","Iron Helmet"],["iron_chestplate","Iron Chestplate"],["iron_leggings","Iron Leggings"],["iron_boots","Iron Boots"],["iron_gauntlets","Iron Gauntlets"],
+ ["golden_helmet","Gold Helmet"],["golden_chestplate","Gold Chestplate"],["golden_leggings","Gold Leggings"],["golden_boots","Gold Boots"],["golden_gauntlets","Gold Gauntlets"],
+ ["gold_helmet","Gold Helmet"],["gold_chestplate","Gold Chestplate"],["gold_leggings","Gold Leggings"],["gold_boots","Gold Boots"],
+ ["wood_helmet","Wood Helmet"],["wood_chestplate","Wood Chestplate"],["wood_leggings","Wood Leggings"],["wood_boots","Wood Boots"],["wood_gauntlets","Wood Gauntlets"],
+ ["fur_chestplate","Fur Chestplate"],["spiked_boots","Spiked Boots"]
 ]);
 const normalizeItem=s=>s.toLowerCase().replace(/[^a-z0-9]/g,"");
 const resolveItemModel=s=>{if(itemModels.has(s))return itemModels.get(s);const n=normalizeItem(s);for(const [key,value] of itemModels)if(normalizeItem(key)===n)return value;return null;};
 
 const skyIdx=$("sky-source")?.value;
-const skySlot=((("sky-target")&&$("sky-target").value)||"default").replace(/[^a-z0-9_\-]/gi,"")||"default";
+const skySlot=((($("sky-target")&&$("sky-target").value)||"default")).replace(/[^a-z0-9_\-]/gi,"")||"default";
 const faceOrder=["px","nx","py","ny","pz","nz"];
 const panToFace={0:"pz",1:"px",2:"nz",3:"nx",4:"py",5:"ny"};
 if(skyIdx!==""&&skyOptions[Number(skyIdx)]){
@@ -171,6 +177,44 @@ if(skyIdx!==""&&skyOptions[Number(skyIdx)]){
   }
 }
 
+const armourMat={diamond:"diamond",iron:"iron",gold:"gold",golden:"gold",chainmail:"iron",leather:"wood",netherite:"diamond"};
+async function scaleTo64(blob){
+  const bmp=await createImageBitmap(blob);
+  const c=document.createElement("canvas");
+  c.width=64;c.height=64;
+  const ctx=c.getContext("2d");
+  ctx.imageSmoothingEnabled=false;
+  if(bmp.width===64&&bmp.height===32){
+    ctx.drawImage(bmp,0,0,64,32);
+  }else{
+    ctx.drawImage(bmp,0,0,64,64);
+  }
+  bmp.close();
+  const out=await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error("armor atlas png failed")),"image/png"));
+  return out;
+}
+for(const f of images){
+  const p=f.name.replace(/\\/g,"/");
+  const am=p.match(/(?:^|\/)assets\/minecraft\/textures\/models\/armor\/([a-z0-9_]+)_layer_([12])\.(png|jpe?g|webp)$/i);
+  if(!am)continue;
+  const matRaw=am[1].toLowerCase(), layer=am[2];
+  if(layer!=="1"){unmapped.push(p+" (armor layer_2 skipped — Bloxd uses single armour_2 atlas)");continue;}
+  const mat=armourMat[matRaw];
+  if(!mat){unmapped.push(p+" (no Bloxd armour material for "+matRaw+")");continue;}
+  const dest=mat+"_armour_2.png";
+  if(used.has(dest)){unmapped.push(p+" (duplicate "+dest+")");continue;}
+  try{
+    let blob=await f.async("blob");
+    if(!/\.png$/i.test(f.name))blob=await toPng(blob);
+    blob=await scaleTo64(blob);
+    used.add(dest);
+    target.file("textures/"+dest,blob);
+    mapped.push(p+" → textures/"+dest);
+  }catch(err){
+    unmapped.push(p+" (armor atlas failed: "+(err?.message||"error")+")");
+  }
+}
+
 for(const f of images){
   const p=f.name.replace(/\\/g,"/");
   const m=p.match(/(?:^|\/)assets\/minecraft\/textures\/(?:block|blocks|item|items)\/(.+)\.(png|jpe?g|webp)$/i);
@@ -199,7 +243,7 @@ if($("include-css").checked)target.file("css/ported-interface.css",css(name));
 target.folder("models");target.folder("skyBoxes");
 output=await target.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:6}});
 $("result-title").textContent=name;$("mapped-count").textContent=mapped.length;$("unmapped-count").textContent=unmapped.length;$("other-count").textContent=skipped;
-$("report-note").textContent="GLBs: "+counts.models+". Skybox faces: "+counts.skyBoxes+(counts.skyBoxes?" → skyBoxes/"+skySlot+"/":"")+".";
+$("report-note").textContent="GLBs: "+counts.models+". Skybox faces: "+counts.skyBoxes+(counts.skyBoxes?" → skyBoxes/"+skySlot+"/":"")+". Armor atlases use *_armour_2.png.";
 list("mapped-list",mapped,"No textures mapped.");list("unmapped-list",unmapped,"No unmapped images.");
 results.hidden=false;download.disabled=false;setStatus("Conversion finished. Download and test the ZIP in Bloxd.","success");
 }catch(err){console.error(err);setStatus("Conversion failed: "+(err?.message||"unknown error"),"error");}finally{convert.disabled=false;}
