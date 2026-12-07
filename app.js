@@ -10,7 +10,33 @@ const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,"");
 function mapName(path,targets){let n=aliases[stem(path)]||stem(path);if(targets){if(targets.has(n.toLowerCase()))return n;let hits=[...targets].filter(t=>norm(t)===norm(n));return hits.length===1?hits[0]:null;}return /^[a-z0-9_. -]+$/i.test(n)?n:null;}
 function css(name){return "/* "+name+" — sample CSS. Check selectors against the current Bloxd UI. */\n:root{--ported-accent:#b58cff;--ported-panel:rgba(20,20,24,.94)}\n.InventoryPanel{background:var(--ported-panel);border:1px solid var(--ported-accent)}\n.InventorySlot{background:rgba(30,30,34,.9);border:1px solid rgba(255,255,255,.12)}\n.InventorySlot:hover{border-color:var(--ported-accent)}\n";}
 function list(id,items,empty){let el=$(id);el.replaceChildren();if(!items.length){let li=document.createElement("li");li.textContent=empty;el.append(li);return;}items.slice(0,300).forEach(v=>{let li=document.createElement("li");li.textContent=v;el.append(li);});if(items.length>300){let li=document.createElement("li");li.textContent="… and "+(items.length-300)+" more";el.append(li);}}
-function resetSkySelect(msg){skyOptions=[];const sel=$("sky-source");if(!sel)return;sel.innerHTML="";const o=document.createElement("option");o.value="";o.textContent="None (no skybox)";sel.append(o);const h=$("sky-hint");if(h)h.textContent=msg||"Select a Java pack ZIP to detect skyboxes";}
+function clearSkyObjectUrls(){if(window.__skyUrls){window.__skyUrls.forEach(u=>URL.revokeObjectURL(u));}window.__skyUrls=[];}
+function resetSkySelect(msg){
+  skyOptions=[];
+  clearSkyObjectUrls();
+  const hidden=$("sky-source");
+  if(hidden)hidden.value="";
+  const gal=$("sky-gallery");
+  if(gal){
+    gal.innerHTML="";
+    const none=document.createElement("button");
+    none.type="button";
+    none.className="sky-card sky-card-none is-selected";
+    none.dataset.sky="";
+    none.innerHTML='<div class="sky-thumb sky-thumb-none">None</div><span class="sky-card-label">No skybox</span>';
+    none.addEventListener("click",()=>selectSkyCard(none,""));
+    gal.append(none);
+  }
+  const h=$("sky-hint");
+  if(h)h.textContent=msg||"Select a Java pack ZIP to detect skyboxes";
+}
+function selectSkyCard(btn,value){
+  const gal=$("sky-gallery");
+  if(gal)gal.querySelectorAll(".sky-card").forEach(c=>c.classList.remove("is-selected"));
+  if(btn)btn.classList.add("is-selected");
+  const hidden=$("sky-source");
+  if(hidden)hidden.value=value;
+}
 async function scanSkyOptions(zip){
   skyOptions=[];
   const files=Object.values(zip.files).filter(f=>!f.dir&&!f.name.startsWith("__MACOSX/"));
@@ -64,23 +90,61 @@ async function scanSkyOptions(zip){
     seen.add("cube:"+dir);
     skyOptions.push({id:"cube:"+dir,label:"Cubemap from pack — "+dir,type:"cubemap",faces});
   }
-  const sel=$("sky-source");
-  if(!sel)return;
-  sel.innerHTML="";
-  const none=document.createElement("option");
-  none.value="";none.textContent="None (no skybox)";
-  sel.append(none);
-  skyOptions.forEach((opt,i)=>{
-    const o=document.createElement("option");
-    o.value=String(i);
-    o.textContent=opt.label;
-    sel.append(o);
-  });
+  clearSkyObjectUrls();
+  window.__skyUrls=window.__skyUrls||[];
+  const gal=$("sky-gallery");
+  const hidden=$("sky-source");
+  if(gal){
+    gal.innerHTML="";
+    const none=document.createElement("button");
+    none.type="button";
+    none.className="sky-card sky-card-none"+(skyOptions.length?"":" is-selected");
+    none.dataset.sky="";
+    none.innerHTML='<div class="sky-thumb sky-thumb-none">None</div><span class="sky-card-label">No skybox</span>';
+    none.addEventListener("click",()=>selectSkyCard(none,""));
+    gal.append(none);
+
+    for(let i=0;i<skyOptions.length;i++){
+      const opt=skyOptions[i];
+      const btn=document.createElement("button");
+      btn.type="button";
+      btn.className="sky-card"+(i===0?" is-selected":"");
+      btn.dataset.sky=String(i);
+      const thumb=document.createElement("img");
+      thumb.className="sky-thumb";
+      thumb.alt=opt.label;
+      let previewFile=null;
+      if(opt.type==="equirect"&&opt.file)previewFile=opt.file;
+      else if(opt.type==="faces"&&opt.faces)previewFile=opt.faces[0]||opt.faces[4]||Object.values(opt.faces)[0];
+      else if(opt.type==="cubemap"&&opt.faces)previewFile=opt.faces.py||opt.faces.pz||Object.values(opt.faces)[0];
+      if(previewFile){
+        try{
+          const blob=await previewFile.async("blob");
+          const url=URL.createObjectURL(blob);
+          window.__skyUrls.push(url);
+          thumb.src=url;
+        }catch(_){
+          thumb.className="sky-thumb sky-thumb-none";
+          thumb.removeAttribute("src");
+          thumb.textContent="?";
+        }
+      }else{
+        thumb.className="sky-thumb sky-thumb-none";
+        thumb.textContent="?";
+      }
+      const lab=document.createElement("span");
+      lab.className="sky-card-label";
+      lab.textContent=opt.label;
+      btn.append(thumb,lab);
+      btn.addEventListener("click",()=>selectSkyCard(btn,String(i)));
+      gal.append(btn);
+    }
+  }
+  if(hidden)hidden.value=skyOptions.length?"0":"";
   if(skyOptions.length){
-    sel.value="0";
-    $("sky-hint").textContent=skyOptions.length+" skybox(es) found in THIS Java pack — pick one to export into skyBoxes/";
+    $("sky-hint").textContent=skyOptions.length+" skybox(es) found in THIS Java pack — click a preview to select";
   }else{
-    $("sky-hint").textContent="No sky textures found in this pack (looked for panorama_*, optifine/sky, eCloud, starField, cubemaps)";
+    $("sky-hint").textContent="No sky textures found in this pack (panorama_*, optifine/sky, eCloud, starField, cubemaps)";
   }
 }
 async function blobToJpeg(blob,quality){
