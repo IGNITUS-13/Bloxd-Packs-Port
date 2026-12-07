@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const $=id=>document.getElementById(id), form=$("porter-form"), input=$("pack-file"), status=$("status"), results=$("results"), convert=$("convert-btn"), download=$("download-btn");
-let selected=null, output=null;
+let selected=null, output=null, skyOptions=[];
 const aliases={"short_grass":"grass","grass_block_top":"grass_top","grass_block_side":"grass_side","oak_log":"log_oak","oak_log_top":"log_oak_top","spruce_log":"log_spruce","birch_log":"log_birch","jungle_log":"log_jungle","acacia_log":"log_acacia","dark_oak_log":"log_dark_oak","water_still":"water","lava_still":"lava","bow_standby":"bow","cooked_beef":"beef","wood_sword":"wooden_sword","wood_pickaxe":"wooden_pickaxe","wood_axe":"wooden_axe","wood_shovel":"wooden_shovel","wood_hoe":"wooden_hoe"};
 const setStatus=(s,k="")=>{status.textContent=s;status.className="status"+(k?" "+k:"");};
 const clean=s=>(s||"Bloxd-Pack").trim().replace(/[\/:*?"<>|\x00-\x1f]/g,"-").replace(/\s+/g,"-").slice(0,60)||"Bloxd-Pack";
@@ -10,40 +10,201 @@ const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,"");
 function mapName(path,targets){let n=aliases[stem(path)]||stem(path);if(targets){if(targets.has(n.toLowerCase()))return n;let hits=[...targets].filter(t=>norm(t)===norm(n));return hits.length===1?hits[0]:null;}return /^[a-z0-9_. -]+$/i.test(n)?n:null;}
 function css(name){return "/* "+name+" — sample CSS. Check selectors against the current Bloxd UI. */\n:root{--ported-accent:#b58cff;--ported-panel:rgba(20,20,24,.94)}\n.InventoryPanel{background:var(--ported-panel);border:1px solid var(--ported-accent)}\n.InventorySlot{background:rgba(30,30,34,.9);border:1px solid rgba(255,255,255,.12)}\n.InventorySlot:hover{border-color:var(--ported-accent)}\n";}
 function list(id,items,empty){let el=$(id);el.replaceChildren();if(!items.length){let li=document.createElement("li");li.textContent=empty;el.append(li);return;}items.slice(0,300).forEach(v=>{let li=document.createElement("li");li.textContent=v;el.append(li);});if(items.length>300){let li=document.createElement("li");li.textContent="… and "+(items.length-300)+" more";el.append(li);}}
-input.addEventListener("change",()=>{selected=input.files?.[0]||null;$("file-name").textContent=selected?.name||"No Java pack selected";output=null;results.hidden=true;});
+
+function resetSkySelect(msg){
+  skyOptions=[];
+  const sel=$("sky-source");
+  if(!sel)return;
+  sel.innerHTML="";
+  const o=document.createElement("option");
+  o.value="";o.textContent="None (no skybox)";
+  sel.append(o);
+  const h=$("sky-hint");
+  if(h)h.textContent=msg||"Select a Java pack ZIP to detect skyboxes";
+}
+async function scanSkyOptions(zip){
+  skyOptions=[];
+  const files=Object.values(zip.files).filter(f=>!f.dir&&!f.name.startsWith("__MACOSX/"));
+  const images=files.filter(f=>/\.(png|jpe?g|webp)$/i.test(f.name));
+  const pan=new Map();
+  for(const f of images){
+    const m=f.name.replace(/\\/g,"/").match(/(?:^|\/)panorama_([0-5])\.(png|jpe?g|webp)$/i);
+    if(m)pan.set(Number(m[1]),f);
+  }
+  if(pan.size===6){
+    skyOptions.push({id:"panorama",label:"Title panorama (panorama_0…5)",type:"faces",faces:Object.fromEntries([...pan.entries()].map(([i,f])=>[i,f]))});
+  }
+  for(const f of images){
+    const p=f.name.replace(/\\/g,"/");
+    if(!/(?:^|\/)assets\/minecraft\/(?:optifine\/sky|mcpatcher\/sky)\//i.test(p))continue;
+    const leaf=p.split("/").pop();
+    if(/sun|moon/i.test(leaf))continue;
+    if(!/(?:sky|cloud|horizon|starfield|aurora|galaxy|nebula|panorama)/i.test(leaf))continue;
+    skyOptions.push({id:"eq:"+p,label:"OptiFine sky — "+p.split("/").slice(-2).join("/"),type:"equirect",file:f,path:p});
+  }
+  const byDir={};
+  for(const f of images){
+    const p=f.name.replace(/\\/g,"/");
+    const base=p.split("/").pop().toLowerCase().replace(/\.(png|jpe?g|webp)$/i,"");
+    if(!/^(px|nx|py|ny|pz|nz|posx|negx|posy|negy|posz|negz|right|left|top|bottom|front|back)$/.test(base))continue;
+    const dir=p.slice(0,p.lastIndexOf("/")+1)||"/";
+    (byDir[dir]=byDir[dir]||{})[base]=f;
+  }
+  const faceMap={px:["px","posx","right"],nx:["nx","negx","left"],py:["py","posy","top"],ny:["ny","negy","bottom"],pz:["pz","posz","front"],nz:["nz","negz","back"]};
+  for(const [dir,files] of Object.entries(byDir)){
+    const faces={};
+    let ok=true;
+    for(const [std,als] of Object.entries(faceMap)){
+      const hit=als.find(a=>files[a]);
+      if(!hit){ok=false;break;}
+      faces[std]=files[hit];
+    }
+    if(!ok)continue;
+    skyOptions.push({id:"cube:"+dir,label:"Cubemap folder — "+dir,type:"cubemap",faces});
+  }
+  const sel=$("sky-source");
+  if(!sel)return;
+  sel.innerHTML="";
+  const none=document.createElement("option");
+  none.value="";none.textContent="None (no skybox)";
+  sel.append(none);
+  skyOptions.forEach((opt,i)=>{
+    const o=document.createElement("option");
+    o.value=String(i);
+    o.textContent=opt.label;
+    sel.append(o);
+  });
+  if(skyOptions.length){
+    sel.value="0";
+    $("sky-hint").textContent=skyOptions.length+" skybox source(s) found — pick one for Bloxd";
+  }else{
+    $("sky-hint").textContent="No panorama or OptiFine sky detected in this pack";
+  }
+}
+async function blobToJpeg(blob,quality){
+  const bmp=await createImageBitmap(blob);
+  const c=document.createElement("canvas");
+  c.width=bmp.width;c.height=bmp.height;
+  c.getContext("2d").drawImage(bmp,0,0);
+  bmp.close();
+  const out=await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error("jpeg failed")),"image/jpeg",quality||0.92));
+  return new Uint8Array(await out.arrayBuffer());
+}
+
+input.addEventListener("change",async()=>{
+  selected=input.files?.[0]||null;
+  $("file-name").textContent=selected?.name||"No Java pack selected";
+  output=null;results.hidden=true;
+  resetSkySelect();
+  if(!selected||!window.JSZip)return;
+  try{
+    setStatus("Scanning pack for skyboxes…");
+    const z=await JSZip.loadAsync(selected,{checkCRC32:true});
+    await scanSkyOptions(z);
+    setStatus("Ready. Choose options and convert.");
+  }catch(err){
+    resetSkySelect("Could not scan skyboxes");
+    setStatus("Could not read ZIP: "+(err?.message||"error"),"error");
+  }
+});
 ["dragenter","dragover"].forEach(t=>$("dropzone").addEventListener(t,e=>{e.preventDefault();$("dropzone").classList.add("dragging");}));
 ["dragleave","drop"].forEach(t=>$("dropzone").addEventListener(t,e=>{e.preventDefault();$("dropzone").classList.remove("dragging");}));
-$("dropzone").addEventListener("drop",e=>{let f=[...(e.dataTransfer?.files||[])].find(f=>f.name.toLowerCase().endsWith(".zip"));if(!f)return setStatus("Drop a valid ZIP file.","error");selected=f;input.value="";$("file-name").textContent=f.name;});
+$("dropzone").addEventListener("drop",async e=>{
+  let f=[...(e.dataTransfer?.files||[])].find(f=>f.name.toLowerCase().endsWith(".zip"));
+  if(!f)return setStatus("Drop a valid ZIP file.","error");
+  selected=f;input.value="";$("file-name").textContent=f.name;
+  output=null;results.hidden=true;resetSkySelect();
+  if(!window.JSZip)return;
+  try{
+    setStatus("Scanning pack for skyboxes…");
+    const z=await JSZip.loadAsync(selected,{checkCRC32:true});
+    await scanSkyOptions(z);
+    setStatus("Ready. Choose options and convert.");
+  }catch(err){
+    resetSkySelect("Could not scan skyboxes");
+    setStatus("Could not read ZIP: "+(err?.message||"error"),"error");
+  }
+});
+
 form.addEventListener("submit",async e=>{
 e.preventDefault();if(!selected)return setStatus("Choose a Minecraft Java ZIP first.","error");if(!window.JSZip)return setStatus("ZIP library failed to load. Check your connection and reload.","error");
 convert.disabled=true;download.disabled=true;results.hidden=true;setStatus("Reading the ZIP in your browser…");
 try{
-const source=await JSZip.loadAsync(selected,{checkCRC32:true}),files=Object.values(source.files).filter(f=>!f.dir&&!f.name.startsWith("__MACOSX/")),target=new JSZip(),name=clean($("pack-name").value),mapped=[],unmapped=[],used=new Set();let skipped=0,counts={models:0,css:0,skyBoxes:0},targets=null;
+const source=await JSZip.loadAsync(selected,{checkCRC32:true}),files=Object.values(source.files).filter(f=>!f.dir&&!f.name.startsWith("__MACOSX/")),target=new JSZip(),name=clean($("pack-name").value),mapped=[],unmapped=[],used=new Set();let skipped=0,counts={models:0,css:0,skyBoxes:0};
 const images=files.filter(f=>/\.(png|jpe?g|webp)$/i.test(f.name));if(!images.length)throw Error("No PNG/JPG/WebP images found.");
 const itemModels=new Map([
  ["apple","Apple"],["bread","Bread"],["coal","Coal"],["diamond","Diamond"],["diamond_sword","Diamond Sword"],["diamond_axe","Diamond Axe"],["diamond_pickaxe","Diamond Pickaxe"],["diamond_hoe","Diamond Hoe"],["diamond_shovel","Diamond Spade"],["diamond_spade","Diamond Spade"],["iron_sword","Iron Sword"],["iron_axe","Iron Axe"],["iron_pickaxe","Iron Pickaxe"],["iron_hoe","Iron Hoe"],["iron_shovel","Iron Spade"],["iron_spade","Iron Spade"],["golden_sword","Gold Sword"],["gold_sword","Gold Sword"],["golden_axe","Gold Axe"],["gold_axe","Gold Axe"],["golden_pickaxe","Gold Pickaxe"],["gold_pickaxe","Gold Pickaxe"],["golden_hoe","Gold Hoe"],["gold_hoe","Gold Hoe"],["wooden_sword","Wood Sword"],["wood_sword","Wood Sword"],["wooden_axe","Wood Axe"],["wood_axe","Wood Axe"],["wooden_pickaxe","Wood Pickaxe"],["wood_pickaxe","Wood Pickaxe"],["wooden_hoe","Wood Hoe"],["wood_hoe","Wood Hoe"],["stone_sword","Stone Sword"],["stone_axe","Stone Axe"],["stone_pickaxe","Stone Pickaxe"],["stone_hoe","Stone Hoe"],["stone_shovel","Stone Spade"],["stone_spade","Stone Spade"],["stick","Stick"],["arrow","Arrow"],["bow","Wood Bow"],["bucket","Bucket"],["water_bucket","Water Bucket"],["lava_bucket","Lava Bucket"],["carrot","Carrot"],["baked_potato","Baked Potato"],["potato","Raw Potato"],["bone","Bone"],["bone_meal","Bone Meal"],["wheat","Wheat"],["melon_slice","Melon Slice"],["watermelon_slice","Watermelon Slice"],["pumpkin_pie","Pumpkin Pie"],["beetroot","Beetroot"],["mushroom_stew","Mushroom Soup"],["snowball","Snowball"],["book","Book"],["compass","Compass"],["rotten_flesh","Rotten Flesh"],["raw_iron","Raw Iron"],["raw_gold","Raw Gold"],["iron_ingot","Iron Bar"],["gold_ingot","Gold Bar"],["potion","Potion"],["shears","Shears"],["name_tag","Name Tag"],["leather","Leather"],["saddle","Saddle"],["cooked_beef","Steak"],["beef","Raw Beef"],["cooked_porkchop","Cooked Porkchop"],["porkchop","Raw Porkchop"],["cooked_mutton","Cooked Mutton"],["mutton","Raw Mutton"]
 ]);
 const normalizeItem=s=>s.toLowerCase().replace(/[^a-z0-9]/g,"");
 const resolveItemModel=s=>{if(itemModels.has(s))return itemModels.get(s);const n=normalizeItem(s);for(const [key,value] of itemModels)if(normalizeItem(key)===n)return value;return null;};
-const panoramaFaces=images.map(f=>({f,m:f.name.replace(/\\/g,"/").match(/(?:^|\/)panorama_([0-5])\.png$/i)})).filter(x=>x.m);
-if(panoramaFaces.length===6){
- const faceNames=["px","nx","py","ny","pz","nz"];
- for(const {f,m} of panoramaFaces){const face=faceNames[Number(m[1])];target.file("skyBoxes/default/"+face+".png",await f.async("uint8array"));counts.skyBoxes++;used.add("skyface:"+f.name);}
- mapped.push("Minecraft title panorama → skyBoxes/default/{px,nx,py,ny,pz,nz}.png");
+
+const skyIdx=$("sky-source")?.value;
+const skySlot=((("sky-target")&&$("sky-target").value)||"default").replace(/[^a-z0-9_\-]/gi,"")||"default";
+const faceOrder=["px","nx","py","ny","pz","nz"];
+const panToFace={0:"pz",1:"px",2:"nz",3:"nx",4:"py",5:"ny"};
+if(skyIdx!==""&&skyOptions[Number(skyIdx)]){
+  const opt=skyOptions[Number(skyIdx)];
+  try{
+    if(opt.type==="faces"){
+      for(const [i,file] of Object.entries(opt.faces)){
+        const face=panToFace[Number(i)]||faceOrder[Number(i)]||("f"+i);
+        target.file("skyBoxes/"+skySlot+"/"+face+".jpg",await blobToJpeg(await file.async("blob")));
+        counts.skyBoxes++;
+      }
+      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.jpg");
+    }else if(opt.type==="cubemap"){
+      for(const face of faceOrder){
+        target.file("skyBoxes/"+skySlot+"/"+face+".jpg",await blobToJpeg(await opt.faces[face].async("blob")));
+        counts.skyBoxes++;
+      }
+      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.jpg");
+    }else if(opt.type==="equirect"){
+      const faces=await panoramaToCube(await opt.file.async("blob"));
+      for(const face of faceOrder){
+        target.file("skyBoxes/"+skySlot+"/"+face+".jpg",await blobToJpeg(faces[face]));
+        counts.skyBoxes++;
+      }
+      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.jpg");
+    }
+  }catch(err){
+    unmapped.push("Skybox export failed: "+(err?.message||"error"));
+  }
 }
-for(const f of images){const p=f.name.replace(/\\/g,"/"),m=p.match(/(?:^|\/)assets\/minecraft\/textures\/(?:block|blocks|item|items)\/(.+)\.(png|jpe?g|webp)$/i),loose=p.match(/(?:^|\/)textures\/([^/]+)\.(png|jpe?g|webp)$/i);
-if(used.has("skyface:"+f.name))continue;
-if(/(?:^|\/)assets\/minecraft\/(?:optifine\/sky|mcpatcher\/sky)\//i.test(p)&&/(?:sky|panorama|starfield|sunflare)/i.test(p)){try{const faces=await panoramaToCube(await f.async("blob"));for(const [face,png] of Object.entries(faces)){target.file("skyBoxes/default/"+face+".png",png);counts.skyBoxes++;}mapped.push(p+" → skyBoxes/default/{px,nx,py,ny,pz,nz}.png");}catch(err){unmapped.push(p+" (could not convert to cubemap: "+err.message+")");}continue;}
-if(!m&&!loose){skipped++;continue;}const rel=m?m[1]:loose[1];if(rel.includes("/")){skipped++;continue;}const mappedName=mapName(p,null);if(!mappedName){unmapped.push(p+" (invalid texture name)");continue;}const dest=mappedName+".png";if(used.has(dest)){unmapped.push(p+" (duplicate destination: "+dest+")");continue;}let blob=await f.async("blob");if(!/\.png$/i.test(f.name)){try{blob=await toPng(blob);}catch{unmapped.push(p+" (could not convert to PNG)");continue;}}used.add(dest);target.file("textures/"+dest,blob);mapped.push(p+" → textures/"+dest);
-if(/(?:^|\/)assets\/minecraft\/textures\/(?:item|items)\//i.test(p)){const modelName=resolveItemModel(stem(p));if(modelName){try{target.file("models/"+modelName+".glb",await makeItemGlb(blob,modelName));counts.models++;}catch(err){unmapped.push(p+" (GLB failed: "+err.message+")");}}else{unmapped.push(p+" (no confirmed Bloxd model equivalent; GLB not generated)");}}
+
+for(const f of images){
+  const p=f.name.replace(/\\/g,"/");
+  const m=p.match(/(?:^|\/)assets\/minecraft\/textures\/(?:block|blocks|item|items)\/(.+)\.(png|jpe?g|webp)$/i);
+  const loose=p.match(/(?:^|\/)textures\/([^/]+)\.(png|jpe?g|webp)$/i);
+  if(!m&&!loose){skipped++;continue;}
+  const rel=m?m[1]:loose[1];
+  if(rel.includes("/")){skipped++;continue;}
+  const mappedName=mapName(p,null);
+  if(!mappedName){unmapped.push(p+" (invalid texture name)");continue;}
+  const dest=mappedName+".png";
+  if(used.has(dest)){unmapped.push(p+" (duplicate destination: "+dest+")");continue;}
+  let blob=await f.async("blob");
+  if(!/\.png$/i.test(f.name)){try{blob=await toPng(blob);}catch{unmapped.push(p+" (could not convert to PNG)");continue;}}
+  used.add(dest);target.file("textures/"+dest,blob);mapped.push(p+" → textures/"+dest);
+  if(/(?:^|\/)assets\/minecraft\/textures\/(?:item|items)\//i.test(p)){
+    const modelName=resolveItemModel(stem(p));
+    if(modelName){
+      try{target.file("models/"+modelName+".glb",await makeItemGlb(blob,modelName));counts.models++;}
+      catch(err){unmapped.push(p+" (GLB failed: "+err.message+")");}
+    }else{
+      unmapped.push(p+" (no confirmed Bloxd model equivalent; GLB not generated)");
+    }
+  }
 }
 if($("include-css").checked)target.file("css/ported-interface.css",css(name));
 target.folder("models");target.folder("skyBoxes");
-output=await target.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:6}});$("result-title").textContent=name;$("mapped-count").textContent=mapped.length;$("unmapped-count").textContent=unmapped.length;$("other-count").textContent=skipped;
-$("report-note").textContent="GLB models: pixel extrusion, no matrix, no COLOR_0 (pack-fix compatible). Generated: "+counts.models+". Cubemap faces: "+counts.skyBoxes+".";list("mapped-list",mapped,"No textures mapped.");list("unmapped-list",unmapped,"No unmapped images.");results.hidden=false;download.disabled=false;setStatus("Conversion finished. Download and test the ZIP in Bloxd.","success");
+output=await target.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:6}});
+$("result-title").textContent=name;$("mapped-count").textContent=mapped.length;$("unmapped-count").textContent=unmapped.length;$("other-count").textContent=skipped;
+$("report-note").textContent="GLBs: "+counts.models+". Skybox faces: "+counts.skyBoxes+(counts.skyBoxes?" → skyBoxes/"+skySlot+"/":"")+".";
+list("mapped-list",mapped,"No textures mapped.");list("unmapped-list",unmapped,"No unmapped images.");
+results.hidden=false;download.disabled=false;setStatus("Conversion finished. Download and test the ZIP in Bloxd.","success");
 }catch(err){console.error(err);setStatus("Conversion failed: "+(err?.message||"unknown error"),"error");}finally{convert.disabled=false;}
 });
-function align4(n){return (n+3)&~3;}
+
 async function makeItemGlb(blob,label){
  const bitmap=await createImageBitmap(blob);
  const srcW=bitmap.width,srcH=bitmap.height;
