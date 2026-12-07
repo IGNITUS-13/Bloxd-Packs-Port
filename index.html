@@ -5,13 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101114">
 <title>Bloxd Packs Port</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-<script src="app.js" defer></script>
+<script src="app.js?v=5" defer></script>
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="#"><span class="mark">BP</span><span><b>Bloxd Packs Port</b><small>JAVA → BLOXD.IO</small></span></a>
+  <a class="brand" href="./">
+    <span class="mark">BP</span>
+    <span>
+      <b>Bloxd Packs Port</b>
+      <small>JAVA → BLOXD.IO</small>
+    </span>
+  </a>
   <span class="pill">BETA · LOCAL PROCESSING</span>
 </header>
 <main>
@@ -36,7 +42,7 @@
         <div class="field sky-field">
           <span>Skybox source (from this pack)</span>
           <small id="sky-hint" class="hint">Select a Java pack ZIP to detect skyboxes</small>
-          <input type="hidden" id="sky-source" value="" />
+          <input type="hidden" id="sky-source" value="">
           <div id="sky-gallery" class="sky-gallery">
             <button type="button" class="sky-card sky-card-none is-selected" data-sky="">
               <div class="sky-thumb sky-thumb-none">None</div>
