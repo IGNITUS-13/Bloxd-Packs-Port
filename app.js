@@ -69,8 +69,8 @@ async function scanSkyOptions(zip){
     if(seen.has(p))continue;
     seen.add(p);
     const label=inSkyDir
-      ? ("OptiFine → 6 equal pieces: "+p.split("/").slice(-3).join("/"))
-      : ("Sky → 6 equal pieces: "+leaf);
+      ? ("OptiFine → 6 equal squares: "+p.split("/").slice(-3).join("/"))
+      : ("Sky → 6 equal squares: "+leaf);
     skyOptions.push({id:"eq:"+p,label:label,type:"equirect",file:f,path:p});
   }
   const byDir={};
@@ -145,7 +145,7 @@ async function scanSkyOptions(zip){
   }
   if(hidden)hidden.value=skyOptions.length?"0":"";
   if(skyOptions.length){
-    $("sky-hint").textContent=skyOptions.length+" skybox(es) found — each image is split into 6 equal pieces (px/nx/py/ny/pz/nz).png";
+    $("sky-hint").textContent=skyOptions.length+" skybox(es) found — each large image is cut into 6 equal squares (px/nx/py/ny/pz/nz).png";
   }else{
     $("sky-hint").textContent="No sky textures found in this pack (panorama_*, optifine/sky, eCloud, starField, cubemaps)";
   }
@@ -199,7 +199,7 @@ if(skyIdx!==""&&skyOptions[Number(skyIdx)]){
     }else if(opt.type==="equirect"){
       const faces=await panoramaToCube(await opt.file.async("blob"));
       for(const face of faceOrder){target.file("skyBoxes/"+skySlot+"/"+face+".png",faces[face]);counts.skyBoxes++;}
-      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.png (6 equal pieces)");
+      mapped.push(opt.label+" → skyBoxes/"+skySlot+"/{px,nx,py,ny,pz,nz}.png (6 equal squares)");
     }
   }catch(err){unmapped.push("Skybox export failed: "+(err?.message||"error"));}
 }
@@ -395,61 +395,41 @@ async function makeItemGlb(blob,label){
  return new Blob([glb],{type:"model/gltf-binary"});
 }
 async function panoramaToCube(blob){
+  // Split the large Java sky image into 6 EQUAL SQUARE tiles → one per Bloxd face
+  // Layout (3 columns × 2 rows):
+  //   [0 pz] [1 px] [2 nz]
+  //   [3 nx] [4 py] [5 ny]
   const bmp = await createImageBitmap(blob);
   const w = bmp.width, h = bmp.height;
   if (w < 8 || h < 8) { bmp.close(); throw Error("sky image too small"); }
-  function canvasFace(size) {
+  const faceNames = ["pz", "px", "nz", "nx", "py", "ny"];
+  let cols, rows;
+  if (w >= h * 4.5) { cols = 6; rows = 1; }
+  else if (h >= w * 4.5) { cols = 1; rows = 6; }
+  else if (w >= h) { cols = 3; rows = 2; }
+  else { cols = 2; rows = 3; }
+  const cellW = Math.floor(w / cols);
+  const cellH = Math.floor(h / rows);
+  const side = Math.min(cellW, cellH);
+  if (side < 8) { bmp.close(); throw Error("sky tiles too small"); }
+  const outSize = Math.min(512, side);
+  async function cropSquare(sx, sy) {
     const c = document.createElement("canvas");
-    c.width = c.height = size;
-    return c;
-  }
-  async function cropToPng(sx, sy, sw, sh, outSize) {
-    const c = canvasFace(outSize);
+    c.width = c.height = outSize;
     const ctx = c.getContext("2d");
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, outSize, outSize);
+    const ox = sx + Math.floor((cellW - side) / 2);
+    const oy = sy + Math.floor((cellH - side) / 2);
+    ctx.drawImage(bmp, ox, oy, side, side, 0, 0, outSize, outSize);
     return await new Promise((res, rej) =>
       c.toBlob(b => b ? res(b) : rej(Error("png failed")), "image/png")
     );
   }
-  const faceNames = ["pz", "px", "nz", "nx", "py", "ny"];
-  let cells;
-  if (w >= h * 5) {
-    const cw = Math.floor(w / 6);
-    cells = [];
-    for (let i = 0; i < 6; i++) cells.push({ sx: i * cw, sy: 0, sw: cw, sh: h });
-  } else if (h >= w * 5) {
-    const ch = Math.floor(h / 6);
-    cells = [];
-    for (let i = 0; i < 6; i++) cells.push({ sx: 0, sy: i * ch, sw: w, sh: ch });
-  } else if (w >= h) {
-    const cw = Math.floor(w / 3);
-    const ch = Math.floor(h / 2);
-    cells = [
-      { sx: 0,      sy: 0,  sw: cw, sh: ch },
-      { sx: cw,     sy: 0,  sw: cw, sh: ch },
-      { sx: cw * 2, sy: 0,  sw: cw, sh: ch },
-      { sx: 0,      sy: ch, sw: cw, sh: ch },
-      { sx: cw,     sy: ch, sw: cw, sh: ch },
-      { sx: cw * 2, sy: ch, sw: cw, sh: ch }
-    ];
-  } else {
-    const cw = Math.floor(w / 2);
-    const ch = Math.floor(h / 3);
-    cells = [
-      { sx: 0,  sy: 0,      sw: cw, sh: ch },
-      { sx: cw, sy: 0,      sw: cw, sh: ch },
-      { sx: 0,  sy: ch,     sw: cw, sh: ch },
-      { sx: cw, sy: ch,     sw: cw, sh: ch },
-      { sx: 0,  sy: ch * 2, sw: cw, sh: ch },
-      { sx: cw, sy: ch * 2, sw: cw, sh: ch }
-    ];
-  }
-  const outSize = Math.min(512, Math.max(cells[0].sw, cells[0].sh));
   const faces = {};
   for (let i = 0; i < 6; i++) {
-    const cell = cells[i];
-    faces[faceNames[i]] = await cropToPng(cell.sx, cell.sy, cell.sw, cell.sh, outSize);
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    faces[faceNames[i]] = await cropSquare(col * cellW, row * cellH);
   }
   bmp.close();
   return faces;
