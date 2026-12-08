@@ -204,30 +204,54 @@ if(skyIdx!==""&&skyOptions[Number(skyIdx)]){
   }catch(err){unmapped.push("Skybox export failed: "+(err?.message||"error"));}
 }
 const armourMat={diamond:"diamond",iron:"iron",gold:"gold",golden:"gold",chainmail:"iron",leather:"wood"};
-async function scaleTo64(blob){
-  const bmp=await createImageBitmap(blob);
-  const c=document.createElement("canvas");c.width=64;c.height=64;
-  const ctx=c.getContext("2d");ctx.imageSmoothingEnabled=false;
-  if(bmp.width===64&&bmp.height===32)ctx.drawImage(bmp,0,0,64,32);else ctx.drawImage(bmp,0,0,64,64);
-  bmp.close();
-  return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error("armor atlas png failed")),"image/png"));
-}
+const armourLayers={};
 for(const f of images){
   const p=f.name.replace(/\\/g,"/");
   const am=p.match(/(?:^|\/)assets\/minecraft\/textures\/models\/armor\/([a-z0-9_]+)_layer_([12])\.(png|jpe?g|webp)$/i);
   if(!am)continue;
   const matRaw=am[1].toLowerCase(), layer=am[2];
-  if(layer!=="1"){unmapped.push(p+" (armor layer_2 skipped — Bloxd uses single armour_2 atlas)");continue;}
   const mat=armourMat[matRaw];
   if(!mat){unmapped.push(p+" (skipped — no Bloxd armour equivalent for "+matRaw+")");continue;}
+  if(!armourLayers[mat])armourLayers[mat]={paths:[]};
+  armourLayers[mat][layer]=f;
+  armourLayers[mat].paths.push(p);
+}
+async function layerToHalf(blob){
+  const bmp=await createImageBitmap(blob);
+  const c=document.createElement("canvas");c.width=64;c.height=32;
+  const ctx=c.getContext("2d");ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(bmp,0,0,64,32);
+  bmp.close();
+  return c;
+}
+for(const [mat, layers] of Object.entries(armourLayers)){
   const dest=mat+"_armour_2.png";
-  if(used.has(dest)){unmapped.push(p+" (duplicate "+dest+")");continue;}
+  if(used.has(dest)){unmapped.push(dest+" (duplicate)");continue;}
   try{
-    let blob=await f.async("blob");
-    if(!/\.png$/i.test(f.name))blob=await toPng(blob);
-    blob=await scaleTo64(blob);
-    used.add(dest);target.file("textures/"+dest,blob);mapped.push(p+" → textures/"+dest);
-  }catch(err){unmapped.push(p+" (armor atlas failed: "+(err?.message||"error")+")");}
+    const out=document.createElement("canvas");out.width=64;out.height=64;
+    const ctx=out.getContext("2d");ctx.imageSmoothingEnabled=false;
+    if(layers["1"]){
+      let blob=await layers["1"].async("blob");
+      if(!/\.png$/i.test(layers["1"].name))blob=await toPng(blob);
+      const half=await layerToHalf(blob);
+      ctx.drawImage(half,0,0);
+    }
+    if(layers["2"]){
+      let blob=await layers["2"].async("blob");
+      if(!/\.png$/i.test(layers["2"].name))blob=await toPng(blob);
+      const half=await layerToHalf(blob);
+      ctx.drawImage(half,0,32);
+    } else if(layers["1"]){
+      let blob=await layers["1"].async("blob");
+      if(!/\.png$/i.test(layers["1"].name))blob=await toPng(blob);
+      const half=await layerToHalf(blob);
+      ctx.drawImage(half,0,32);
+    }
+    const png=await new Promise((res,rej)=>out.toBlob(b=>b?res(b):rej(Error("armor png failed")),"image/png"));
+    used.add(dest);
+    target.file("textures/"+dest,png);
+    mapped.push((layers.paths||[]).join(" + ")+" → textures/"+dest+" (64×64 layer1+layer2)");
+  }catch(err){unmapped.push(mat+" armour failed: "+(err?.message||"error"));}
 }
 async function recolorBow(blob, targetTint){
   const bmp=await createImageBitmap(blob);
@@ -323,7 +347,7 @@ if($("include-css").checked)target.file("css/ported-interface.css",css(name));
 target.folder("models");target.folder("skyBoxes");
 output=await target.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:6}});
 $("result-title").textContent=name;$("mapped-count").textContent=mapped.length;$("unmapped-count").textContent=unmapped.length;$("other-count").textContent=skipped;
-$("report-note").textContent="GLBs: "+counts.models+". Skybox faces: "+counts.skyBoxes+(counts.skyBoxes?" → skyBoxes/"+skySlot+"/":"")+". Armor: *_armour_2. Bows: original→diamond_*, recolored→gold/iron/stone/wood.";
+$("report-note").textContent="GLBs: "+counts.models+". Skybox faces: "+counts.skyBoxes+(counts.skyBoxes?" → skyBoxes/"+skySlot+"/":"")+". Armor: *_armour_2 (layer1+layer2). Bows: original→diamond_*, recolored→gold/iron/stone/wood.";
 list("mapped-list",mapped,"No textures mapped.");list("unmapped-list",unmapped,"No unmapped images.");
 results.hidden=false;download.disabled=false;setStatus("Conversion finished. Download and test the ZIP in Bloxd.","success");
 }catch(err){console.error(err);setStatus("Conversion failed: "+(err?.message||"unknown error"),"error");}finally{convert.disabled=false;}
@@ -371,7 +395,6 @@ async function makeItemGlb(blob,label){
  return new Blob([glb],{type:"model/gltf-binary"});
 }
 async function panoramaToCube(blob){
-  // Divide the sky image into 6 EQUAL pieces → px,nx,py,ny,pz,nz as PNG
   const bmp = await createImageBitmap(blob);
   const w = bmp.width, h = bmp.height;
   if (w < 8 || h < 8) { bmp.close(); throw Error("sky image too small"); }
@@ -389,8 +412,6 @@ async function panoramaToCube(blob){
       c.toBlob(b => b ? res(b) : rej(Error("png failed")), "image/png")
     );
   }
-  // Face order matching Minecraft panorama_0..5 → Bloxd names
-  // 0=pz (front), 1=px (right), 2=nz (back), 3=nx (left), 4=py (up), 5=ny (down)
   const faceNames = ["pz", "px", "nz", "nx", "py", "ny"];
   let cells;
   if (w >= h * 5) {
