@@ -186,6 +186,7 @@ const resolveItemModel=s=>{if(itemModels.has(s))return itemModels.get(s);const n
 const skyIdx=$("sky-source")?.value;
 const skySlot=((($("sky-target")&&$("sky-target").value)||"default")).replace(/[^a-z0-9_\-]/gi,"")||"default";
 const faceOrder=["px","nx","py","ny","pz","nz"];
+// Bloxd: py = top (looking up), ny = bottom (looking down)
 const panToFace={0:"pz",1:"px",2:"nz",3:"nx",4:"py",5:"ny"};
 if(skyIdx!==""&&skyOptions[Number(skyIdx)]){
   const opt=skyOptions[Number(skyIdx)];
@@ -395,14 +396,15 @@ async function makeItemGlb(blob,label){
  return new Blob([glb],{type:"model/gltf-binary"});
 }
 async function panoramaToCube(blob){
-  // Split the large Java sky image into 6 EQUAL SQUARE tiles → one per Bloxd face
-  // Layout (3 columns × 2 rows):
-  //   [0 pz] [1 px] [2 nz]
-  //   [3 nx] [4 py] [5 ny]
+  // Split large Java sky into 6 equal squares.
+  // Bloxd: py = top (looking up), ny = bottom (looking down)
+  // 3×2 atlas order (common stitch):
+  //   [ny=down] [py=up] [nz]
+  //   [nx]      [pz]    [px]
   const bmp = await createImageBitmap(blob);
   const w = bmp.width, h = bmp.height;
   if (w < 8 || h < 8) { bmp.close(); throw Error("sky image too small"); }
-  const faceNames = ["pz", "px", "nz", "nx", "py", "ny"];
+  const faceNames = ["ny", "py", "nz", "nx", "pz", "px"]; // ny=bottom, py=top
   let cols, rows;
   if (w >= h * 4.5) { cols = 6; rows = 1; }
   else if (h >= w * 4.5) { cols = 1; rows = 6; }
