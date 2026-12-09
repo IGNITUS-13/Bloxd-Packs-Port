@@ -25,3 +25,15 @@ function applyArmourRemap(ctx, srcCanvas) {
     }
   }
 }
+(function() {
+  const orig = HTMLCanvasElement.prototype.toBlob;
+  HTMLCanvasElement.prototype.toBlob = function(cb, type, quality) {
+    if (this.width === 64 && this.height === 64) {
+      try {
+        const ctx = this.getContext("2d");
+        if (ctx) applyArmourRemap(ctx, this);
+      } catch (e) { console.warn("[armor-remap]", e); }
+    }
+    return orig.call(this, cb, type, quality);
+  };
+})();
