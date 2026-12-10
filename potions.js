@@ -3,18 +3,19 @@
   let splashBottle = null;
   let overlayMask = null;
 
+  // Tint colors tuned to user request
   const DRINKABLE = {
     speed_potion: [51, 153, 255],
-    strength_potion: [255, 68, 34],
-    regen_potion: [255, 85, 255],
-    heal_potion: [255, 85, 85],
-    instant_damage_potion: [67, 10, 9],
+    strength_potion: [140, 40, 200],
+    regen_potion: [220, 35, 35],
+    heal_potion: [255, 130, 170],
+    instant_damage_potion: [35, 4, 4],
     invisibility_potion: [246, 246, 246],
     weakness_potion: [72, 77, 72],
     slowness_potion: [90, 108, 129],
-    jump_potion: [52, 255, 34],
+    jump_potion: [150, 255, 150],
     haste_potion: [217, 192, 67],
-    heat_resistance_potion: [228, 154, 58],
+    heat_resistance_potion: [255, 115, 95],
     defense_potion: [100, 160, 255],
     shield_potion: [80, 140, 220],
     knockback_potion: [120, 80, 200],
