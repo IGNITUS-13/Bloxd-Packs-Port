@@ -1,9 +1,30 @@
 (function () {
+  const TEMPLATE_NAMES = [
+    "AuraBar.css", "Background.css", "Crosshair.css", "DragonBar.css",
+    "HealthBar.css", "Hotbar.css", "IconHelper.css", "Logo.css",
+    "OldGUI.css", "Optimizer.css", "Profile.css", "SocialBar.css", "Title.css"
+  ];
+  let STATIC_CSS = null;
   let widgetsCanvas = null;
   let iconsCanvas = null;
   let crosshairCanvas = null;
   let hotbarSlotCanvas = null;
   let hotbarSelectedCanvas = null;
+
+  async function loadTemplates() {
+    if (STATIC_CSS) return STATIC_CSS;
+    STATIC_CSS = {};
+    const base = new URL("css-templates/", window.location.href).href;
+    await Promise.all(TEMPLATE_NAMES.map(async (name) => {
+      try {
+        const res = await fetch(base + name + "?v=1");
+        if (res.ok) STATIC_CSS[name] = await res.text();
+      } catch (e) {
+        console.warn("css template", name, e);
+      }
+    }));
+    return STATIC_CSS;
+  }
 
   function normPath(name) {
     return name.replace(/\\/g, "/").toLowerCase();
@@ -140,69 +161,80 @@
     return { url: canvasToDataUrl(canvas), blob, embedded: true };
   }
 
-  function buildCss(urls) {
-    const lines = [];
-    lines.push("/* Ported GUI CSS — image URLs filled automatically by Bloxd Packs Port */");
-    lines.push("");
-    lines.push(".BottomScreenStatBarList {");
-    lines.push("    width: 41rem !important;");
-    lines.push("}");
-    lines.push("");
-    lines.push(".HotBar {");
-    lines.push("    display: flex !important;");
-    lines.push("    align-items: center !important;");
-    lines.push("}");
-    lines.push("");
-    if (urls.selected) {
-      lines.push(".InvenItem.Selected {");
-      lines.push("    background-image: url(" + urls.selected + ") !important;");
-      lines.push("    background-repeat: no-repeat !important;");
-      lines.push("    image-rendering: pixelated !important;");
-      lines.push("    background-position: center !important;");
-      lines.push("    background-size: cover !important;");
-      lines.push("    background-color: #00000000 !important;");
-      lines.push("    outline: 0px solid #00000000 !important;");
-      lines.push("    border: 0px solid #00000000 !important;");
-      lines.push("}");
-      lines.push("");
-    }
-    if (urls.slot) {
-      lines.push(".HotBarItem {");
-      lines.push("    background-image: url(" + urls.slot + ") !important;");
-      lines.push("    background-repeat: no-repeat !important;");
-      lines.push("    background-position: center !important;");
-      lines.push("    background-color: #00000000 !important;");
-      lines.push("    border: 0.25rem solid #00000000 !important;");
-      lines.push("    border-radius: 0 !important;");
-      lines.push("    image-rendering: pixelated !important;");
-      lines.push("    background-size: cover !important;");
-      lines.push("    outline: 0px solid #000 !important;");
-      lines.push("    opacity: 0.75 !important;");
-      lines.push("}");
-      lines.push("");
-    }
-    lines.push(".HotbarItemNumber {");
-    lines.push("    font-size: 0rem !important;");
-    lines.push("    top: 0rem !important;");
-    lines.push("    width: 0% !important;");
-    lines.push("    height: 0% !important;");
-    lines.push("}");
-    lines.push("");
-    if (urls.crosshair) {
-      lines.push("/* Crosshair */");
-      lines.push(".CrossHair, .Crosshair, #crosshair, .crosshair {");
-      lines.push("    background-image: url(" + urls.crosshair + ") !important;");
-      lines.push("    background-repeat: no-repeat !important;");
-      lines.push("    background-position: center !important;");
-      lines.push("    background-size: contain !important;");
-      lines.push("    image-rendering: pixelated !important;");
-      lines.push("}");
-      lines.push("");
-    }
-    return lines.join("\n");
+  function buildHotbarCss(slotUrl, selectedUrl) {
+    return [
+      ".HotBar {",
+      "    display: flex !important;",
+      "    align-items: center !important;",
+      "}",
+      "",
+      ".InvenItem.Selected {",
+      "    background-image: url(" + selectedUrl + ") !important;",
+      "    background-repeat: no-repeat !important;",
+      "    image-rendering: pixelated !important;",
+      "    background-position: center !important;",
+      "    background-size: cover !important;",
+      "    background-color: #00000000 !important;",
+      "    outline: 0px solid #00000000 !important;",
+      "    border: 0px solid #00000000 !important;",
+      "}",
+      "",
+      ".HotBarItem { /* Shop/Inventory */",
+      "    background-image: url(" + slotUrl + ");",
+      "    background-repeat: no-repeat !important;",
+      "    background-position: center !important;",
+      "    background-color: #00000000 !important;",
+      "    border: 0.25rem solid #00000000 !important;",
+      "    border-radius: 0 !important;",
+      "    image-rendering: pixelated !important;",
+      "    background-size: cover !important;",
+      "    outline: 0px solid #000 !important;",
+      "    opacity: 0.75 !important;",
+      "}",
+      "",
+      ".InvenItem {",
+      "    background-image: url(" + slotUrl + ");",
+      "    background-repeat: no-repeat !important;",
+      "    background-position: center !important;",
+      "    background-color: #00000000 !important;",
+      "    border: 0rem solid #00000000 !important;",
+      "    border-radius: 0 !important;",
+      "    image-rendering: pixelated !important;",
+      "    background-size: cover !important;",
+      "    outline: 0px solid #000 !important;",
+      "    width: 3.7rem;",
+      "    height: 3.7rem;",
+      "}",
+      "",
+      ".HotbarItemNumber {",
+      "    font-size: 0rem !important;",
+      "    top: 0rem !important;",
+      "    width: 0% !important;",
+      "    height: 0% !important;",
+      "}"
+    ].join("\n");
   }
 
-  async function injectGui(zip) {
+  function buildCrosshairCss(url) {
+    return [
+      ".Crosshair {",
+      "    align-items: center !important;",
+      "    background-image: url(" + url + ") !important;",
+      "    font-size: 1.3rem !important;",
+      "    background-size: cover !important;",
+      "    background-position: center !important;",
+      "    background-repeat: no-repeat !important;",
+      "    image-rendering: pixelated !important;",
+      "    color: #00000000 !important;",
+      "    text-shadow: none !important;",
+      "    translate: -50% -40% !important;",
+      "}"
+    ].join("\n");
+  }
+
+  async function injectCssPack(zip) {
+    const templates = await loadTemplates();
+
     if (!hotbarSlotCanvas && !hotbarSelectedCanvas && !crosshairCanvas && widgetsCanvas) {
       try {
         const parts = extractFromWidgets(widgetsCanvas);
@@ -216,42 +248,59 @@
       } catch (_) {}
     }
 
-    if (!hotbarSlotCanvas && !hotbarSelectedCanvas && !crosshairCanvas) return 0;
-
     zip.folder("css");
     zip.folder("css/gui");
 
-    const urls = {};
-    let anyEmbedded = false;
+    for (const [name, content] of Object.entries(templates)) {
+      if ((name === "Hotbar.css" && (hotbarSlotCanvas || hotbarSelectedCanvas)) ||
+          (name === "Crosshair.css" && crosshairCanvas)) {
+        continue;
+      }
+      zip.file("css/" + name, content);
+    }
 
-    if (hotbarSelectedCanvas) {
-      const r = await canvasToPublicUrl(hotbarSelectedCanvas, "hotbar_selected.png");
-      zip.file("css/gui/hotbar_selected.png", r.blob);
-      urls.selected = r.url;
-      if (r.embedded) anyEmbedded = true;
+    let anyEmbedded = false;
+    let ported = 0;
+
+    if (hotbarSlotCanvas || hotbarSelectedCanvas) {
+      let slotUrl = null;
+      let selectedUrl = null;
+      if (hotbarSelectedCanvas) {
+        const r = await canvasToPublicUrl(hotbarSelectedCanvas, "hotbar_selected.png");
+        zip.file("css/gui/hotbar_selected.png", r.blob);
+        selectedUrl = r.url;
+        if (r.embedded) anyEmbedded = true;
+      }
+      if (hotbarSlotCanvas) {
+        const r = await canvasToPublicUrl(hotbarSlotCanvas, "hotbar_slot.png");
+        zip.file("css/gui/hotbar_slot.png", r.blob);
+        slotUrl = r.url;
+        if (r.embedded) anyEmbedded = true;
+      }
+      if (!slotUrl && selectedUrl) slotUrl = selectedUrl;
+      if (!selectedUrl && slotUrl) selectedUrl = slotUrl;
+      if (slotUrl && selectedUrl) {
+        zip.file("css/Hotbar.css", buildHotbarCss(slotUrl, selectedUrl));
+        ported++;
+      }
     }
-    if (hotbarSlotCanvas) {
-      const r = await canvasToPublicUrl(hotbarSlotCanvas, "hotbar_slot.png");
-      zip.file("css/gui/hotbar_slot.png", r.blob);
-      urls.slot = r.url;
-      if (r.embedded) anyEmbedded = true;
-    }
+
     if (crosshairCanvas) {
       const r = await canvasToPublicUrl(crosshairCanvas, "crosshair.png");
       zip.file("css/gui/crosshair.png", r.blob);
-      urls.crosshair = r.url;
       if (r.embedded) anyEmbedded = true;
+      zip.file("css/Crosshair.css", buildCrosshairCss(r.url));
+      ported++;
     }
-
-    zip.file("css/Hotbar.css", buildCss(urls));
 
     try {
       const note = document.getElementById("report-note");
       if (note) {
-        const host = anyEmbedded
-          ? "GUI CSS used embedded images (upload host blocked). PNGs are in css/gui/."
-          : "GUI CSS image URLs uploaded automatically.";
-        note.textContent = (note.textContent ? note.textContent + " " : "") + host;
+        const parts = ["CSS pack included (" + Object.keys(templates).length + " files)."];
+        if (ported) parts.push("Ported GUI images: " + ported + ".");
+        if (anyEmbedded) parts.push("Some images embedded (upload host blocked).");
+        else if (ported) parts.push("Image URLs uploaded automatically.");
+        note.textContent = (note.textContent ? note.textContent + " " : "") + parts.join(" ");
       }
     } catch (_) {}
 
@@ -265,25 +314,18 @@
     }
     if (JSZip.__guiHooked) return;
     JSZip.__guiHooked = true;
+    loadTemplates().catch(() => {});
 
     const origLoad = JSZip.loadAsync.bind(JSZip);
     JSZip.loadAsync = async function (data, opts) {
       const z = await origLoad(data, opts);
-      try {
-        await scanZip(z);
-      } catch (e) {
-        console.warn("gui scan", e);
-      }
+      try { await scanZip(z); } catch (e) { console.warn("gui scan", e); }
       return z;
     };
 
     const origGen = JSZip.prototype.generateAsync;
     JSZip.prototype.generateAsync = async function (options) {
-      try {
-        await injectGui(this);
-      } catch (e) {
-        console.warn("gui inject", e);
-      }
+      try { await injectCssPack(this); } catch (e) { console.warn("css pack inject", e); }
       return origGen.call(this, options);
     };
   }
