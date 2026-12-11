@@ -47,12 +47,11 @@
   function extractFromWidgets(c) {
     const sx = c.width / 256;
     const sy = c.height / 256;
-    const hotbar = crop(c, 0, 0, Math.round(182 * sx), Math.round(22 * sy));
     const selected = crop(c, 0, Math.round(22 * sy), Math.round(24 * sx), Math.round(24 * sy));
     const slotW = Math.round(20 * sx);
     const slotH = Math.round(20 * sy);
     const slot = crop(c, Math.round(1 * sx), Math.round(1 * sy), slotW, slotH);
-    return { hotbar, selected, slot };
+    return { selected, slot };
   }
 
   function extractCrosshair(c) {
@@ -92,19 +91,58 @@
     }
   }
 
-  function canvasToDataUrl(canvas) {
-    return canvas.toDataURL("image/png");
-  }
-
   function canvasToBlob(canvas) {
     return new Promise((resolve, reject) => {
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("png fail"))), "image/png");
     });
   }
 
+  function canvasToDataUrl(canvas) {
+    return canvas.toDataURL("image/png");
+  }
+
+  async function uploadImage(blob, filename) {
+    try {
+      const fd = new FormData();
+      fd.append("reqtype", "fileupload");
+      fd.append("fileToUpload", blob, filename || "image.png");
+      const res = await fetch("https://catbox.moe/user/api.php", { method: "POST", body: fd });
+      if (res.ok) {
+        const text = (await res.text()).trim();
+        if (/^https?:\/\//i.test(text)) return text;
+      }
+    } catch (e) {
+      console.warn("catbox upload failed", e);
+    }
+    try {
+      const fd = new FormData();
+      fd.append("reqtype", "fileupload");
+      fd.append("time", "72h");
+      fd.append("fileToUpload", blob, filename || "image.png");
+      const res = await fetch("https://litterbox.catbox.moe/resources/internals/api.php", {
+        method: "POST",
+        body: fd
+      });
+      if (res.ok) {
+        const text = (await res.text()).trim();
+        if (/^https?:\/\//i.test(text)) return text;
+      }
+    } catch (e) {
+      console.warn("litterbox upload failed", e);
+    }
+    return null;
+  }
+
+  async function canvasToPublicUrl(canvas, filename) {
+    const blob = await canvasToBlob(canvas);
+    const url = await uploadImage(blob, filename);
+    if (url) return { url, blob, embedded: false };
+    return { url: canvasToDataUrl(canvas), blob, embedded: true };
+  }
+
   function buildCss(urls) {
     const lines = [];
-    lines.push("/* Ported GUI CSS — images as data URLs. If Bloxd blocks them, upload css/gui/*.png to iili.io and replace urls. */");
+    lines.push("/* Ported GUI CSS — image URLs filled automatically by Bloxd Packs Port */");
     lines.push("");
     lines.push(".BottomScreenStatBarList {");
     lines.push("    width: 41rem !important;");
@@ -180,24 +218,43 @@
 
     if (!hotbarSlotCanvas && !hotbarSelectedCanvas && !crosshairCanvas) return 0;
 
-    const urls = {};
     zip.folder("css");
     zip.folder("css/gui");
 
+    const urls = {};
+    let anyEmbedded = false;
+
     if (hotbarSelectedCanvas) {
-      zip.file("css/gui/hotbar_selected.png", await canvasToBlob(hotbarSelectedCanvas));
-      urls.selected = canvasToDataUrl(hotbarSelectedCanvas);
+      const r = await canvasToPublicUrl(hotbarSelectedCanvas, "hotbar_selected.png");
+      zip.file("css/gui/hotbar_selected.png", r.blob);
+      urls.selected = r.url;
+      if (r.embedded) anyEmbedded = true;
     }
     if (hotbarSlotCanvas) {
-      zip.file("css/gui/hotbar_slot.png", await canvasToBlob(hotbarSlotCanvas));
-      urls.slot = canvasToDataUrl(hotbarSlotCanvas);
+      const r = await canvasToPublicUrl(hotbarSlotCanvas, "hotbar_slot.png");
+      zip.file("css/gui/hotbar_slot.png", r.blob);
+      urls.slot = r.url;
+      if (r.embedded) anyEmbedded = true;
     }
     if (crosshairCanvas) {
-      zip.file("css/gui/crosshair.png", await canvasToBlob(crosshairCanvas));
-      urls.crosshair = canvasToDataUrl(crosshairCanvas);
+      const r = await canvasToPublicUrl(crosshairCanvas, "crosshair.png");
+      zip.file("css/gui/crosshair.png", r.blob);
+      urls.crosshair = r.url;
+      if (r.embedded) anyEmbedded = true;
     }
 
     zip.file("css/Hotbar.css", buildCss(urls));
+
+    try {
+      const note = document.getElementById("report-note");
+      if (note) {
+        const host = anyEmbedded
+          ? "GUI CSS used embedded images (upload host blocked). PNGs are in css/gui/."
+          : "GUI CSS image URLs uploaded automatically.";
+        note.textContent = (note.textContent ? note.textContent + " " : "") + host;
+      }
+    } catch (_) {}
+
     return 1;
   }
 
