@@ -1,137 +1,124 @@
 (function () {
-  let fixing = false;
+  let busy = false;
+  let lastKey = "";
 
-  async function blobToPreviewUrl(blob) {
-    let bmp;
-    try {
-      bmp = await createImageBitmap(blob);
-    } catch (e) {
-      return URL.createObjectURL(blob);
-    }
-    const pw = 240, ph = 135;
+  async function toPreview(blob) {
+    const bmp = await createImageBitmap(blob);
+    const w = 320, h = 180;
     const c = document.createElement("canvas");
-    c.width = pw;
-    c.height = ph;
-    const ctx = c.getContext("2d");
-    ctx.imageSmoothingEnabled = true;
-    ctx.fillStyle = "#243044";
-    ctx.fillRect(0, 0, pw, ph);
-    const iw = bmp.width, ih = bmp.height;
-    const scale = Math.min(pw / iw, ph / ih);
-    const dw = Math.max(1, Math.round(iw * scale));
-    const dh = Math.max(1, Math.round(ih * scale));
-    const dx = Math.floor((pw - dw) / 2);
-    const dy = Math.floor((ph - dh) / 2);
-    ctx.drawImage(bmp, 0, 0, iw, ih, dx, dy, dw, dh);
+    c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    g.fillStyle = "#3a4558";
+    g.fillRect(0, 0, w, h);
+    const s = Math.min(w / bmp.width, h / bmp.height);
+    const dw = Math.round(bmp.width * s), dh = Math.round(bmp.height * s);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(bmp, (w - dw) / 2, (h - dh) / 2, dw, dh);
     bmp.close();
-    return c.toDataURL("image/jpeg", 0.9);
+    return c.toDataURL("image/jpeg", 0.92);
   }
 
-  function pathFromLabel(label) {
-    if (!label) return null;
-    let m = label.match(/:\s*([^\s].*\.(?:png|jpe?g|webp))\s*$/i);
-    if (m) return m[1].replace(/\\/g, "/");
-    m = label.match(/([A-Za-z0-9_\-./]+\/[A-Za-z0-9_\-./]+\.(?:png|jpe?g|webp))/i);
-    if (m) return m[1].replace(/\\/g, "/");
-    return null;
-  }
-
-  function findZipFile(zip, pathHint) {
-    if (!zip || !pathHint) return null;
-    const hint = pathHint.replace(/\\/g, "/").toLowerCase();
-    const files = Object.values(zip.files).filter((f) => !f.dir);
-    let hit = files.find((f) => f.name.replace(/\\/g, "/").toLowerCase().endsWith(hint));
-    if (hit) return hit;
-    const base = hint.split("/").pop();
-    hit = files.find((f) => {
-      const n = f.name.replace(/\\/g, "/").toLowerCase();
-      return n.endsWith("/" + base) || n.endsWith(base);
-    });
-    return hit || null;
-  }
-
-  async function applyPreviewToCard(btn, zip) {
-    const labelEl = btn.querySelector(".sky-card-label");
-    const label = (labelEl && labelEl.textContent) || btn.textContent || "";
-    if (/no skybox/i.test(label) && (btn.dataset.sky === "" || btn.classList.contains("sky-card-none"))) return;
-
-    let file = null;
-    if (/panorama/i.test(label)) {
-      file = Object.values(zip.files).find((f) => !f.dir && /panorama_0\.(png|jpe?g|webp)$/i.test(f.name.replace(/\\/g, "/")));
-    } else {
-      const path = pathFromLabel(label);
-      file = findZipFile(zip, path);
-    }
-    if (!file) {
-      console.warn("[sky-preview] no file for", label);
-      return;
-    }
-
-    let img = btn.querySelector("img.sky-thumb");
-    if (!img) {
-      const old = btn.querySelector(".sky-thumb");
-      img = document.createElement("img");
-      img.className = "sky-thumb";
-      img.alt = label;
-      if (old) old.replaceWith(img);
-      else btn.insertBefore(img, btn.firstChild);
-    }
-
-    try {
-      const blob = await file.async("blob");
-      const url = await blobToPreviewUrl(blob);
-      img.onerror = () => console.warn("[sky-preview] img error", label);
-      img.src = url;
-      img.classList.remove("sky-thumb-none");
-      img.style.display = "block";
-      img.style.width = "100%";
-      img.style.aspectRatio = "16 / 9";
-      img.style.objectFit = "contain";
-      img.style.background = "#243044";
-    } catch (e) {
-      console.warn("[sky-preview] failed", label, e);
-    }
-  }
-
-  async function fixGallery() {
-    if (fixing) return;
+  async function run() {
     const input = document.getElementById("pack-file");
     const gal = document.getElementById("sky-gallery");
-    if (!input || !gal || !input.files || !input.files[0]) return;
-    if (!window.JSZip) return;
+    if (!input || !gal || !window.JSZip) return;
+    if (!input.files || !input.files[0]) return;
+    const cards = [...gal.querySelectorAll("button.sky-card")].filter(b => b.dataset.sky !== "" && b.dataset.sky != null);
+    if (!cards.length) return;
 
-    const cards = [...gal.querySelectorAll("button.sky-card")];
-    if (cards.length <= 1) return;
-
-    fixing = true;
+    const key = input.files[0].name + ":" + input.files[0].size + ":" + cards.length;
+    if (busy) return;
+    if (key === lastKey) {
+      const broken = cards.some(b => {
+        const img = b.querySelector("img.sky-thumb");
+        return !img || !img.src || img.naturalWidth === 0;
+      });
+      if (!broken) return;
+    }
+    busy = true;
     try {
       const zip = await JSZip.loadAsync(input.files[0]);
+      const all = Object.values(zip.files).filter(f => !f.dir);
+
       for (const btn of cards) {
-        await applyPreviewToCard(btn, zip);
+        const label = ((btn.querySelector(".sky-card-label") || {}).textContent || "").trim();
+        let file = null;
+
+        if (/panorama/i.test(label)) {
+          file = all.find(f => /\/panorama_0\.(png|jpe?g|webp)$/i.test(f.name.replace(/\\/g, "/")) || /^panorama_0\./i.test(f.name.split("/").pop()));
+        } else {
+          let m = label.match(/([A-Za-z0-9_\-./]+\.(png|jpe?g|webp))/i);
+          const hint = m ? m[1].replace(/\\/g, "/") : "";
+          const base = hint.split("/").pop().toLowerCase();
+          if (base) {
+            file = all.find(f => {
+              const n = f.name.replace(/\\/g, "/").toLowerCase();
+              return n.endsWith("/" + base) || n.endsWith(base);
+            });
+          }
+          if (!file && hint) {
+            file = all.find(f => f.name.replace(/\\/g, "/").toLowerCase().includes(hint.toLowerCase()));
+          }
+        }
+        if (!file) continue;
+
+        const ab = await file.async("arraybuffer");
+        const lower = file.name.toLowerCase();
+        const mime = lower.endsWith(".webp") ? "image/webp" : (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) ? "image/jpeg" : "image/png";
+        const blob = new Blob([ab], { type: mime });
+        let url;
+        try {
+          url = await toPreview(blob);
+        } catch (e) {
+          url = URL.createObjectURL(blob);
+        }
+
+        let img = btn.querySelector("img.sky-thumb");
+        if (!img) {
+          const old = btn.querySelector(".sky-thumb");
+          img = document.createElement("img");
+          img.className = "sky-thumb";
+          if (old) old.replaceWith(img);
+          else btn.insertBefore(img, btn.firstChild);
+        }
+        img.alt = "";
+        img.src = url;
+        img.style.cssText = "width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#3a4558;display:block;border-radius:6px;";
       }
+      lastKey = key;
     } catch (e) {
-      console.warn("[sky-preview] fixGallery", e);
-    } finally {
-      fixing = false;
+      console.warn("[sky thumbs]", e);
     }
+    busy = false;
   }
 
-  function scheduleFixes() {
-    [100, 400, 1000, 2000].forEach((t) => setTimeout(fixGallery, t));
-  }
-
-  function hook() {
+  function boot() {
     const input = document.getElementById("pack-file");
-    const gal = document.getElementById("sky-gallery");
-    if (input) input.addEventListener("change", scheduleFixes);
-    const drop = document.getElementById("dropzone");
-    if (drop) drop.addEventListener("drop", () => scheduleFixes());
-    if (gal) {
-      const mo = new MutationObserver(() => scheduleFixes());
-      mo.observe(gal, { childList: true, subtree: true });
+    if (input) {
+      input.addEventListener("change", () => {
+        lastKey = "";
+        setTimeout(run, 200);
+        setTimeout(run, 600);
+        setTimeout(run, 1500);
+        setTimeout(run, 3000);
+      });
     }
+    const dz = document.getElementById("dropzone");
+    if (dz) {
+      dz.addEventListener("drop", () => {
+        lastKey = "";
+        setTimeout(run, 300);
+        setTimeout(run, 800);
+        setTimeout(run, 2000);
+      });
+    }
+    let n = 0;
+    const iv = setInterval(() => {
+      run();
+      if (++n > 25) clearInterval(iv);
+    }, 400);
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hook);
-  else hook();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
 })();
