@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101114">
 <title>Bloxd Packs Port</title>
-<link rel="stylesheet" href="style.css?v=6">
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+<link rel="stylesheet" href="style.css?v=7">
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="zl_part_0.js"></script>
 <script src="zl_part_1.js"></script>
 <script src="zl_part_2.js"></script>
 <script src="armor-combine.js?v=2"></script>
 <script src="bloxd-aliases.js?v=1"></script>
-<script src="potions.js?v=1"></script>
+<script src="model-scale.js?v=4"></script>
+<script src="https://cdn.jsdelivr.net/gh/IGNITUS-13/Bloxd-Packs-Port@d663962/app.js"></script>
 <script src="inventory-css.js?v=3"></script>
+<script src="potions.js?v=1"></script>
 <script src="sky-preview-fix.js?v=4"></script>
-<script src="model-scale.js?v=2"></script>
-<script src="https://cdn.jsdelivr.net/gh/IGNITUS-13/Bloxd-Packs-Port@d663962/app.js" defer></script>
 </head>
 <body>
 <header class="topbar">
@@ -78,8 +78,8 @@
         </label>
       </div>
       <label class="check">
-        <input id="include-css" type="checkbox" checked>
-        Port hotbar / inventory / crosshair CSS from Java GUI (uploads images & inserts HTTPS links)
+        <input id="include-css" type="checkbox">
+        Port hotbar / crosshair CSS from Java GUI (optional — uploads images)
       </label>
       <button class="primary" id="convert-btn" type="submit">Convert pack <span>↗</span></button>
     </form>
@@ -111,7 +111,7 @@
     <article>
       <span>02</span>
       <h3>Models, CSS & sky</h3>
-      <p>GLBs for known items. Pick a Java sky (title panorama or OptiFine) and a Bloxd skybox slot. Faces export as PNG under skyBoxes/<slot>/.</p>
+      <p>GLBs for known items. Pick a Java sky and a Bloxd skybox slot. Faces export as PNG under skyBoxes/<slot>/.</p>
     </article>
     <article>
       <span>03</span>
