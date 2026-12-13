@@ -4,9 +4,9 @@
     const v = el ? parseInt(el.value, 10) : 2;
     return Math.max(1, Math.min(5, v || 2));
   }
-
   async function rescaleGlb(blob) {
     try {
+      if (!(blob instanceof Blob)) blob = new Blob([blob]);
       const buf = await blob.arrayBuffer();
       const dv = new DataView(buf);
       if (dv.getUint32(0, true) !== 0x46546c67) return blob;
@@ -55,62 +55,23 @@
       return new Blob([out], { type: "model/gltf-binary" });
     } catch (e) {
       console.warn("rescaleGlb", e);
-      return blob;
+      return blob instanceof Blob ? blob : new Blob([blob]);
     }
   }
-
-  async function ensurePng(data) {
-    try {
-      let blob;
-      if (data instanceof Blob) blob = data;
-      else if (data instanceof ArrayBuffer) blob = new Blob([data]);
-      else if (data instanceof Uint8Array) blob = new Blob([data]);
-      else return data;
-      const head = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
-      const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
-      if (isPng && blob.size > 32) return blob;
-      const bmp = await createImageBitmap(blob);
-      const c = document.createElement("canvas");
-      c.width = bmp.width;
-      c.height = bmp.height;
-      c.getContext("2d").drawImage(bmp, 0, 0);
-      bmp.close();
-      return await new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error("png"))), "image/png"));
-    } catch (e) {
-      console.warn("ensurePng", e);
-      return data;
-    }
-  }
-
   function hookZip() {
-    if (!window.JSZip) {
-      setTimeout(hookZip, 30);
-      return;
-    }
+    if (!window.JSZip) { setTimeout(hookZip, 30); return; }
     const proto = JSZip.prototype;
     if (proto.__scaleHooked) return;
     proto.__scaleHooked = true;
     const orig = proto.file;
     proto.file = function (name, data, opts) {
-      if (typeof name !== "string") return orig.apply(this, arguments);
-
-      if (name.indexOf("models/") === 0 && /\.glb$/i.test(name) && data != null) {
-        const p = Promise.resolve(data).then(async (d) => {
-          const blob = d instanceof Blob ? d : new Blob([d]);
-          return rescaleGlb(blob);
-        });
+      if (typeof name === "string" && name.indexOf("models/") === 0 && /\.glb$/i.test(name) && data != null) {
+        const p = Promise.resolve(data).then(d => rescaleGlb(d instanceof Blob ? d : new Blob([d])));
         return orig.call(this, name, p, opts);
       }
-
-      if (name.indexOf("textures/") === 0 && /\.png$/i.test(name) && data != null) {
-        const p = Promise.resolve(data).then(ensurePng);
-        return orig.call(this, name, p, opts);
-      }
-
       return orig.apply(this, arguments);
     };
   }
-
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hookZip);
   else hookZip();
 })();
