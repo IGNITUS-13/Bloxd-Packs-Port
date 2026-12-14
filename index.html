@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101114">
 <title>Bloxd Packs Port</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <header class="topbar">
@@ -22,7 +22,7 @@
   <section class="hero">
     <p class="eyebrow">TEXTURE PACK CONVERTER</p>
     <h1>Your Java pack.<br><span>Bloxd-ready.</span></h1>
-    <p class="intro">Upload a Minecraft Java texture pack. Everything is converted in your browser — nothing is uploaded to a server. Exported textures come from your Java pack only.</p>
+    <p class="intro">Upload a Minecraft Java texture pack. Conversion runs fully in your browser.</p>
   </section>
   <section class="panel">
     <form id="porter-form">
@@ -66,10 +66,7 @@
           </select>
         </label>
       </div>
-      <label class="check">
-        <input id="include-css" type="checkbox">
-        Port hotbar / crosshair CSS from Java GUI (optional)
-      </label>
+      <input id="include-css" type="checkbox" style="display:none" tabindex="-1" aria-hidden="true">
       <button class="primary" id="convert-btn" type="submit">Convert pack <span>↗</span></button>
     </form>
     <div id="status" class="status" role="status" aria-live="polite">Choose a ZIP to start.</div>
@@ -91,23 +88,6 @@
       <details><summary>View unmapped images</summary><ul id="unmapped-list"></ul></details>
     </div>
   </section>
-  <section class="info-grid">
-    <article>
-      <span>01</span>
-      <h3>Real Bloxd names</h3>
-      <p>Conversion uses your Java textures with known Bloxd destination names. No reference pack is required.</p>
-    </article>
-    <article>
-      <span>02</span>
-      <h3>Models, CSS & sky</h3>
-      <p>GLBs for known items. Pick a Java sky and a Bloxd skybox slot. Faces export as PNG under skyBoxes/<slot>/.</p>
-    </article>
-    <article>
-      <span>03</span>
-      <h3>Local processing</h3>
-      <p>ZIPs are processed in your browser and are never uploaded to a server.</p>
-    </article>
-  </section>
   <footer>Bloxd Packs Port · Community tool, not affiliated with Minecraft or Bloxd.io.</footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -116,10 +96,8 @@
 <script src="zl_part_2.js"></script>
 <script src="armor-combine.js?v=2"></script>
 <script src="bloxd-aliases.js?v=1"></script>
-<script src="model-scale.js?v=4"></script>
+<script src="texture-fix.js?v=1"></script>
+<script src="model-scale.js?v=5"></script>
 <script src="https://cdn.jsdelivr.net/gh/IGNITUS-13/Bloxd-Packs-Port@d663962/app.js"></script>
-<script src="inventory-css.js?v=3"></script>
-<script src="potions.js?v=1"></script>
-<script src="sky-preview-fix.js?v=4"></script>
 </body>
 </html>
