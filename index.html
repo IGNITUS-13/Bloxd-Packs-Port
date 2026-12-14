@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101114">
 <title>Bloxd Packs Port</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=restore">
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/gh/IGNITUS-13/Bloxd-Packs-Port@d663962/app.js" defer></script>
 </head>
 <body>
 <header class="topbar">
@@ -22,7 +24,7 @@
   <section class="hero">
     <p class="eyebrow">TEXTURE PACK CONVERTER</p>
     <h1>Your Java pack.<br><span>Bloxd-ready.</span></h1>
-    <p class="intro">Upload a Minecraft Java texture pack. Conversion runs fully in your browser.</p>
+    <p class="intro">Upload a Minecraft Java texture pack. Everything is converted in your browser — nothing is uploaded to a server. Exported textures come from your Java pack only.</p>
   </section>
   <section class="panel">
     <form id="porter-form">
@@ -36,14 +38,6 @@
       <div class="options">
         <label class="field">Pack name
           <input id="pack-name" type="text" value="My Bloxd Pack" maxlength="60" required>
-        </label>
-        <label class="field">Model scale
-          <select id="model-scale">
-            <option value="1">1 — Large</option>
-            <option value="2" selected>2 — Medium</option>
-            <option value="3">3 — Small</option>
-            <option value="4">4 — Tiny</option>
-          </select>
         </label>
         <div class="field sky-field">
           <span>Skybox source (from this pack)</span>
@@ -88,15 +82,24 @@
       <details><summary>View unmapped images</summary><ul id="unmapped-list"></ul></details>
     </div>
   </section>
+  <section class="info-grid">
+    <article>
+      <span>01</span>
+      <h3>Real Bloxd names</h3>
+      <p>Conversion uses your Java textures with known Bloxd destination names. No reference pack is required.</p>
+    </article>
+    <article>
+      <span>02</span>
+      <h3>Models &amp; sky</h3>
+      <p>GLBs for known items. Pick a Java sky (title panorama or OptiFine) and a Bloxd skybox slot. Faces export as PNG under skyBoxes/&lt;slot&gt;/.</p>
+    </article>
+    <article>
+      <span>03</span>
+      <h3>Local processing</h3>
+      <p>ZIPs are processed in your browser and are never uploaded to a server.</p>
+    </article>
+  </section>
   <footer>Bloxd Packs Port · Community tool, not affiliated with Minecraft or Bloxd.io.</footer>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<script src="zl_part_0.js"></script>
-<script src="zl_part_1.js"></script>
-<script src="zl_part_2.js"></script>
-<script src="armor-combine.js?v=2"></script>
-<script src="bloxd-aliases.js?v=1"></script>
-<script src="model-scale.js?v=5"></script>
-<script src="https://cdn.jsdelivr.net/gh/IGNITUS-13/Bloxd-Packs-Port@d663962/app.js"></script>
 </body>
 </html>
