@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101114">
 <title>Bloxd Packs Port</title>
-<link rel="stylesheet" href="style.css?v=restore4">
+<link rel="stylesheet" href="style.css?v=restore5">
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 <script src="zl_part_0.js" defer></script>
 <script src="zl_part_1.js" defer></script>
 <script src="zl_part_2.js" defer></script>
 <script src="armor-combine.js?v=3" defer></script>
 <script src="model-scale.js?v=6" defer></script>
-<script src="texture-rules.js?v=1" defer></script>
+<script src="texture-rules.js?v=2" defer></script>
 <script src="https://cdn.jsdelivr.net/gh/IGNITUS-13/Bloxd-Packs-Port@d663962/app.js" defer></script>
 </head>
 <body>
@@ -100,12 +100,12 @@
     <article>
       <span>01</span>
       <h3>Real Bloxd names</h3>
-      <p>Only textures that exist in the official Bloxd pack are exported. Grass is tinted green when the Java texture is grayscale.</p>
+      <p>Grass exports as grass_block_side with green tint. Java-only items (anvil, blaze, chainmail, redstone, etc.) are skipped.</p>
     </article>
     <article>
       <span>02</span>
       <h3>Models &amp; sky</h3>
-      <p>GLBs for known items. Pick a Java sky (title panorama or OptiFine) and a Bloxd skybox slot. Faces export as PNG under skyBoxes/&lt;slot&gt;/.</p>
+      <p>GLBs for known items. Pick a Java sky and a Bloxd skybox slot. Faces export as PNG under skyBoxes/&lt;slot&gt;/.</p>
     </article>
     <article>
       <span>03</span>
