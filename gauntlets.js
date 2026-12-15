@@ -1,6 +1,6 @@
 (function () {
-  // Grayscale gauntlet template (luminance + alpha), 10x10
-  const TEMPLATE_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAhklEQVR4nGNgGHbg////zP+R+P9hLP+xKPjP8B+P+v8M/7Eo+M/wH4/6/wz/sSj4z/Afj/r/DP+xKPjP8B+P+v8M/7Eo+M/wH4/6/wz/sSj4z/Afj/r/DP+xKPjP8B+P+v8M/7Eo+M/wH4/6/wz/sSj4z/Afj/r/DP+xKPjP8B+P+v8M/7Eo+M/wH4/6/8xQDwD+Hw+6Y0v0lwAAAABJRU5ErkJggg==";
+  // Grayscale gauntlet template (luminance + alpha), 10x10 from user diamond_gauntlets
+  const TEMPLATE_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAASklEQVR4nK2MsRFAMQhCMZs5FNNZsIIb/VS5iznzq1CBPAFeywDA3b8/SJKNFUiCJG557J8R0foCnsV5K4uZ2foCrkKSSbIOfqsJDjYgiC5hKFcAAAAASUVORK5CYII=";
   const OUT_NAMES = ["wood_gauntlets", "iron_gauntlets", "golden_gauntlets", "diamond_gauntlets"];
   const FALLBACK = {
     wood:    { dark:[90,55,25], mid:[155,100,45], light:[200,150,90] },
