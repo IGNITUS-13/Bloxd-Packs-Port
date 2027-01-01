@@ -1,17 +1,17 @@
 :root {
   color-scheme: dark;
-  --bg: #0b0c0f;
-  --panel: #14161b;
-  --line: #292c35;
-  --muted: #a4a9b7;
-  --text: #f4f5f8;
-  --hot: #ff7138;
-  --hot2: #ffb04a;
+  --bg: #050506;
+  --panel: #0c0d10;
+  --line: #1e2028;
+  --muted: #8b90a0;
+  --text: #e8e9ed;
+  --hot: #ff6a2a;
+  --hot2: #ff9a5c;
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: radial-gradient(ellipse at 50% -20%, #482014 0, transparent 42%), var(--bg);
+  background: #050506;
   color: var(--text);
   font: 15px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
@@ -21,8 +21,17 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 0 max(22px, calc((100vw - 1100px) / 2));
-  background: #0b0c0fe8;
+  background: rgba(5, 5, 6, 0.92);
+  backdrop-filter: blur(12px);
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .brand {
   display: flex;
@@ -50,11 +59,30 @@ body {
   color: var(--muted);
 }
 .pill {
-  border: 1px solid #423026;
-  background: #20150f;
+  border: 1px solid #2a241f;
+  background: #12100e;
   border-radius: 999px;
   padding: 7px 11px;
   color: #ffb28c;
+}
+.btn-client {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #2a2d36;
+  background: #12141a;
+  color: var(--text);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: 800 12px/1 Inter, system-ui, sans-serif;
+  letter-spacing: .04em;
+  text-decoration: none;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.btn-client:hover {
+  border-color: var(--hot);
+  background: #1a120e;
+  color: var(--hot2);
 }
 main {
   width: min(100% - 32px, 940px);
@@ -77,21 +105,21 @@ main {
 }
 .panel {
   border: 1px solid var(--line);
-  background: linear-gradient(145deg, #17191f, #101115);
+  background: linear-gradient(145deg, #101218, #0a0b0e);
   border-radius: 18px;
   padding: 22px;
-  box-shadow: 0 20px 80px #0005;
+  box-shadow: 0 20px 80px #0008;
 }
 .dropzone {
   min-height: 210px;
-  border: 1px dashed #55515a;
+  border: 1px dashed #3a3d48;
   border-radius: 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: #0e0f13;
+  background: #08090c;
   cursor: pointer;
   text-align: center;
   padding: 20px;
@@ -99,13 +127,13 @@ main {
 }
 .dropzone.dragging, .dropzone:hover {
   border-color: var(--hot);
-  background: #1b120f;
+  background: #120e0c;
 }
 .upload-icon {
   width: 44px;
   height: 44px;
   border-radius: 13px;
-  background: #2c1a13;
+  background: #1a1210;
   color: var(--hot2);
   display: grid;
   place-items: center;
@@ -127,7 +155,7 @@ main {
 .field {
   display: grid;
   gap: 7px;
-  color: #d5d7df;
+  color: #c8cad3;
   font-size: 13px;
   font-weight: 700;
 }
@@ -136,7 +164,7 @@ main {
   padding: 12px 13px;
   border-radius: 9px;
   border: 1px solid var(--line);
-  background: #0c0d10;
+  background: #08090c;
   color: var(--text);
   font: inherit;
   outline: none;
@@ -161,8 +189,8 @@ main {
   border: 0;
   border-radius: 10px;
   padding: 13px 18px;
-  background: linear-gradient(100deg, var(--hot), #ff9842);
-  color: #210d06;
+  background: linear-gradient(100deg, var(--hot), #ff8a40);
+  color: #1a0a04;
   font: 800 14px inherit;
   cursor: pointer;
   width: 100%;
@@ -175,7 +203,7 @@ main {
   margin-top: 14px;
   padding: 12px 14px;
   border-radius: 9px;
-  background: #101115;
+  background: #0a0b0e;
   color: var(--muted);
   font-size: 13px;
 }
@@ -207,7 +235,7 @@ main {
 }
 .metrics div {
   border: 1px solid var(--line);
-  background: #0e0f13;
+  background: #08090c;
   border-radius: 10px;
   padding: 14px;
 }
@@ -236,7 +264,7 @@ details ul {
 }
 .info-grid article {
   border: 1px solid var(--line);
-  background: #111216;
+  background: #0c0d11;
   border-radius: 14px;
   padding: 18px;
 }
@@ -251,7 +279,7 @@ details ul {
 footer {
   text-align: center;
   padding: 24px 0 35px;
-  color: #727784;
+  color: #5c6170;
   font-size: 12px;
   border-top: 1px solid var(--line);
 }
@@ -274,7 +302,7 @@ footer {
   padding: 0.45rem;
   border: 2px solid var(--line);
   border-radius: 10px;
-  background: #0e0f13;
+  background: #08090c;
   cursor: pointer;
   text-align: left;
   color: inherit;
@@ -294,7 +322,7 @@ footer {
   aspect-ratio: 16 / 9;
   border-radius: 6px;
   object-fit: contain;
-  background: #1a1d28;
+  background: #12141a;
   display: block;
   image-rendering: auto;
 }
@@ -316,8 +344,9 @@ footer {
 .sky-card.is-selected .sky-card-label { color: var(--hot2); }
 
 @media (max-width: 640px) {
-  .topbar { height: 66px; padding: 0 16px; }
+  .topbar { height: auto; min-height: 66px; padding: 12px 16px; flex-wrap: wrap; }
   .pill { font-size: 8px; letter-spacing: .07em; }
+  .btn-client { font-size: 11px; padding: 7px 12px; }
   main { width: min(100% - 22px, 940px); }
   .hero { padding: 42px 0 24px; }
   .panel { padding: 13px; }
