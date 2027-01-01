@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0a0a0c">
+<meta name="theme-color" content="#050506">
 <title>Bloxd Ports</title>
 <link rel="icon" type="image/png" href="https://i.ibb.co/SX4c4R2v/logo.png">
-<link rel="stylesheet" href="style.css?v=ports1">
+<link rel="stylesheet" href="style.css?v=dark2">
 <style>
   body {
-    background-color: #0a0a0c !important;
+    background-color: #050506 !important;
     background-image:
-      linear-gradient(180deg, rgba(10,10,12,0.55) 0%, rgba(10,10,12,0.82) 100%),
+      linear-gradient(180deg, rgba(5,5,6,0.72) 0%, rgba(5,5,6,0.92) 100%),
       url("https://i.ibb.co/BHZNw2hX/fondo2.png") !important;
     background-size: cover !important;
     background-position: center !important;
@@ -19,9 +19,9 @@
     background-repeat: no-repeat !important;
   }
   .topbar {
-    background: rgba(8, 8, 10, 0.72) !important;
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid rgba(255, 100, 40, 0.25) !important;
+    background: rgba(5, 5, 6, 0.88) !important;
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255, 100, 40, 0.18) !important;
   }
   .brand .mark { display: none !important; }
   .brand-logo {
@@ -31,8 +31,8 @@
     border-radius: 8px;
   }
   .panel, .hero, .info-grid article {
-    background: rgba(16, 16, 20, 0.78) !important;
-    border: 1px solid rgba(255, 100, 40, 0.18) !important;
+    background: rgba(12, 13, 16, 0.88) !important;
+    border: 1px solid rgba(255, 100, 40, 0.14) !important;
     backdrop-filter: blur(8px);
   }
   .primary {
@@ -40,9 +40,9 @@
     border: none !important;
   }
   .pill {
-    background: rgba(255, 90, 30, 0.2) !important;
+    background: rgba(255, 90, 30, 0.15) !important;
     color: #ffb48a !important;
-    border: 1px solid rgba(255, 100, 40, 0.35);
+    border: 1px solid rgba(255, 100, 40, 0.28);
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
@@ -66,7 +66,10 @@
       <small>JAVA → BLOXD.IO</small>
     </span>
   </a>
-  <span class="pill">STABLE · LOCAL + CSS</span>
+  <div class="topbar-actions">
+    <a class="btn-client" href="https://bloxd.io" target="_blank" rel="noopener noreferrer">Download client</a>
+    <span class="pill">STABLE · LOCAL + CSS</span>
+  </div>
 </header>
 <main>
   <section class="hero">
@@ -120,23 +123,23 @@
       <button class="primary" id="convert-btn" type="submit">Convert pack <span>↗</span></button>
     </form>
 
-    <div class="panel" style="margin-top:1rem;border:1px solid #333;padding:1rem;border-radius:8px;">
+    <div class="panel" style="margin-top:1rem;border:1px solid #1e2028;padding:1rem;border-radius:8px;">
       <p class="eyebrow">CROSSHAIR</p>
       <p class="note">Top-left 16×16 of <code>icons.png</code> · white pixels only · <code>css/Crosshair.css</code></p>
       <div id="css-crosshair-status" class="status">Waiting for a Java pack…</div>
       <p style="margin-top:0.5rem">
         <a id="css-crosshair-link" href="#" target="_blank" rel="noopener" hidden></a>
       </p>
-      <img id="css-crosshair-preview" alt="Crosshair preview" hidden style="image-rendering:pixelated;width:48px;height:48px;background:#222;border-radius:6px;margin-top:0.5rem;">
+      <img id="css-crosshair-preview" alt="Crosshair preview" hidden style="image-rendering:pixelated;width:48px;height:48px;background:#12141a;border-radius:6px;margin-top:0.5rem;">
     </div>
 
-    <div class="panel" style="margin-top:1rem;border:1px solid #333;padding:1rem;border-radius:8px;">
+    <div class="panel" style="margin-top:1rem;border:1px solid #1e2028;padding:1rem;border-radius:8px;">
       <p class="eyebrow">HOTBAR</p>
       <p class="note">From <code>widgets.png</code> · continuous vs separated · 9→10 slots · <code>css/Hotbar.css</code></p>
       <div id="css-hotbar-status" class="status">Waiting for a Java pack…</div>
       <div style="display:flex;gap:0.75rem;align-items:center;margin-top:0.5rem;flex-wrap:wrap;">
-        <img id="css-hotbar-preview" alt="Hotbar preview" hidden style="image-rendering:pixelated;max-height:48px;background:#222;border-radius:6px;">
-        <img id="css-hotbar-selected-preview" alt="Selected preview" hidden style="image-rendering:pixelated;width:48px;height:48px;background:#222;border-radius:6px;">
+        <img id="css-hotbar-preview" alt="Hotbar preview" hidden style="image-rendering:pixelated;max-height:48px;background:#12141a;border-radius:6px;">
+        <img id="css-hotbar-selected-preview" alt="Selected preview" hidden style="image-rendering:pixelated;width:48px;height:48px;background:#12141a;border-radius:6px;">
       </div>
     </div>
 
